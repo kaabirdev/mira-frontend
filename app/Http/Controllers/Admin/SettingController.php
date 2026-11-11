@@ -37,6 +37,12 @@ class SettingController extends Controller
                 if (! array_key_exists($setting->key, $values)) {
                     continue;
                 }
+
+                // Secrets are write-only: a blank field keeps the stored value.
+                if ($setting->type === 'secret' && trim((string) $values[$setting->key]) === '') {
+                    continue;
+                }
+
                 $value = $values[$setting->key];
                 if ($setting->type === 'json') {
                     $decoded = is_string($value) ? json_decode($value, true) : $value;
@@ -62,7 +68,7 @@ class SettingController extends Controller
             'key' => ['required', 'alpha_dash', 'max:120', 'unique:settings,key'],
             'label' => ['required', 'string', 'max:160'],
             'group' => ['required', 'string', 'max:60'],
-            'type' => ['required', Rule::in(['text', 'textarea', 'boolean', 'integer', 'json'])],
+            'type' => ['required', Rule::in(['text', 'textarea', 'boolean', 'integer', 'json', 'secret'])],
             'description' => ['nullable', 'string', 'max:255'],
             'value' => ['nullable', 'string'],
             'is_public' => ['nullable', 'boolean'],

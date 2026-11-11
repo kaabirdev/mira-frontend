@@ -5,6 +5,13 @@
 
     RewriteEngine On
 
+    # When the project root is the document root, never expose the /public
+    # prefix in a URL. No-op when the document root is public/ itself.
+    RewriteCond %{THE_REQUEST} \s/+public/index\.php[\s?] [NC]
+    RewriteRule ^ / [R=301,L]
+    RewriteCond %{THE_REQUEST} \s/+public/(\S*) [NC]
+    RewriteRule ^ /%1 [R=301,L]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

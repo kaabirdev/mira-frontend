@@ -3,9 +3,11 @@
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\Api\DashboardApiController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CronController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\SiteController;
+use App\Http\Controllers\Socialite\SocialiteController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -63,6 +65,26 @@ Route::domain($adminHost)
             Route::get('/projects', [Admin\ProjectController::class, 'index'])->name('projects.index');
             Route::post('/projects/{project}/toggle', [Admin\ProjectController::class, 'toggle'])->name('projects.toggle');
 
+            Route::get('/emails', [Admin\EmailTemplateController::class, 'index'])->name('emails.index');
+            Route::get('/emails/create', [Admin\EmailTemplateController::class, 'create'])->name('emails.create');
+            Route::post('/emails', [Admin\EmailTemplateController::class, 'store'])->name('emails.store');
+            Route::get('/emails/{template}/edit', [Admin\EmailTemplateController::class, 'edit'])->name('emails.edit');
+            Route::put('/emails/{template}', [Admin\EmailTemplateController::class, 'update'])->name('emails.update');
+            Route::delete('/emails/{template}', [Admin\EmailTemplateController::class, 'destroy'])->name('emails.destroy');
+            Route::get('/emails/{template}/preview', [Admin\EmailTemplateController::class, 'preview'])->name('emails.preview');
+            Route::post('/emails/{template}/test', [Admin\EmailTemplateController::class, 'test'])->name('emails.test');
+
+            Route::get('/backups', [Admin\BackupController::class, 'index'])->name('backups.index');
+            Route::get('/backups/config', [Admin\BackupController::class, 'downloadConfig'])->name('backups.config');
+            Route::post('/backups/config', [Admin\BackupController::class, 'importConfig'])->name('backups.config.import');
+            Route::post('/backups/database', [Admin\BackupController::class, 'createDatabase'])->name('backups.database.create');
+            Route::get('/backups/database/download', [Admin\BackupController::class, 'downloadDatabase'])->name('backups.database.download');
+            Route::get('/backups/files/{file}', [Admin\BackupController::class, 'downloadStored'])->name('backups.file');
+
+            Route::get('/system', [Admin\SystemController::class, 'index'])->name('system.index');
+            Route::post('/system/run/{task}', [Admin\SystemController::class, 'run'])->name('system.run');
+            Route::post('/system/token', [Admin\SystemController::class, 'rotateToken'])->name('system.token');
+
             Route::middleware('admin.super')->group(function () {
                 Route::get('/admins', [Admin\AdminUserController::class, 'index'])->name('admins.index');
                 Route::get('/admins/create', [Admin\AdminUserController::class, 'create'])->name('admins.create');
@@ -111,6 +133,18 @@ Route::middleware('public.host')->group(function () {
     Route::get('/reset-password/{token}', [PasswordResetController::class, 'reset'])->name('password.reset');
     Route::post('/reset-password', [PasswordResetController::class, 'update'])->name('password.update');
     Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+
+    /*
+    |----------------------------------------------------------------------
+    | Social sign-in (Google, GitHub) and shared-hosting web cron
+    |----------------------------------------------------------------------
+    */
+    Route::get('/auth/{provider}/redirect', [SocialiteController::class, 'redirect'])
+        ->middleware('throttle:30,1')->name('social.redirect');
+    Route::get('/auth/{provider}/callback', [SocialiteController::class, 'callback'])
+        ->middleware('throttle:30,1')->name('social.callback');
+    Route::match(['get', 'post'], '/cron/{token}', [CronController::class, 'run'])
+        ->middleware('throttle:20,1')->name('cron.run');
 
     /*
     |----------------------------------------------------------------------

@@ -44,6 +44,13 @@
         </div>
       @endif
 
+      @if (session('error'))
+        <div class="flex items-start gap-2.5 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-[12.5px] text-sub" role="alert">
+          <i data-lucide="circle-alert" class="mt-0.5 size-4 shrink-0 text-danger"></i>
+          <span>{{ session('error') }}</span>
+        </div>
+      @endif
+
       @if ($errors->any())
         <div class="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-[12.5px] text-sub" role="alert">
           <p class="flex items-center gap-2 font-semibold text-danger"><i data-lucide="circle-alert" class="size-4"></i>Please fix the following:</p>

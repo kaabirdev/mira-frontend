@@ -97,8 +97,13 @@ templates through `mira_setting('key', 'default')`.
 | `security` | Guidance for `ADMIN_ALLOWED_IPS` (the allowlist itself is environment config) |
 
 Super administrators can also add arbitrary settings (`settings/create`) and delete
-non-essential ones. Settings marked `is_public` are safe to expose to templates; secrets
-belong in `.env`, not the settings table.
+non-essential ones. Settings marked `is_public` are safe to expose to templates. The only
+secrets stored in the settings table are OAuth client secrets and the cron token; they use
+the `secret` type, are write-only in the UI, and are never exposed to public templates.
+Everything else that is sensitive (`APP_KEY`, database credentials) belongs in `.env`.
+
+Secret fields render as an empty password input. Leaving the field blank keeps the stored
+value, so an administrator can rotate one credential without retyping the others.
 
 ## Templates and content
 
@@ -124,11 +129,34 @@ host-isolated and access-controlled for that reason.
 - In production, run `php artisan optimize` after deploys. If you change Blade templates
   and run with cached views, run `php artisan view:clear`.
 
+## Email templates
+
+Admin → **Email templates** is a full editor for every transactional email. Templates are
+rows in `email_templates` with a stable `key`, subject, HTML body, variable list, locale and
+an enabled flag. Seeded templates are `is_system`: editable and disableable, not deletable.
+Custom templates are deletable.
+
+- Rendering and sending live in `App\Support\MailTemplates`.
+- Bodies without an `<html>` tag are wrapped in the branded layout.
+- Values interpolated into `{{ variables }}` are HTML-escaped.
+- Every attempt is recorded in `email_logs` and shown on the index page.
+- Preview and test-send use sample data, so an editor can verify layout without sending real
+  customer mail.
+
+See [operations.md](operations.md) for the full variable list and examples.
+
+## Backups
+
+Admin → **Backups** exports settings, pages, menus, redirects and email templates as one
+JSON file and imports it back by merging on stable keys. It also downloads or stores
+database snapshots. The import runs in a transaction and is audited. Configuration files
+can contain OAuth secrets, so handle them like credentials.
+
 ## Audit log
 
-Admin → **Audit** records page, redirect, menu, setting, admin and project changes with
-the acting admin, IP address, user agent and before/after path data where relevant.
-Password values are never logged.
+Admin → **Audit** records page, redirect, menu, setting, admin, project, email-template,
+backup and task changes with the acting admin, IP address, user agent and before/after path
+data where relevant. Password values and secret values are never logged.
 
 ## Adding a new public page
 

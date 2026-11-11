@@ -1,0 +1,158 @@
+MIRA - INSTALLATION WITHOUT A TERMINAL
+======================================
+
+This file is for shared hosting where you have FTP/file manager and a control panel but
+no SSH access. Terminal/VPS installs can use the normal Composer + Artisan flow.
+
+WHAT YOU NEED
+-------------
+- PHP 8.2 or newer with pdo_sqlite, mbstring, openssl, fileinfo, tokenizer, xml, ctype
+- Apache with mod_rewrite (or IIS with URL Rewrite), or Nginx
+- Write access to storage/ and bootstrap/cache/
+- The vendor/ folder. If it is missing, run `composer install` on a computer with a
+  terminal and upload vendor/, or use your panel's Composer tool.
+- Built assets are already in public/assets. Node.js is not required.
+
+STEP 1 - UPLOAD
+---------------
+Upload the whole project. Keep this structure:
+
+    index.php            <- root front controller for hosts without public/ targeting
+    .htaccess            <- Apache protection + rewrites
+    web.config           <- IIS equivalent
+    app/  bootstrap/  config/  database/  public/  resources/  routes/  storage/  vendor/
+
+Do not upload .env from another machine. Mira creates one for you.
+
+STEP 2 - MAKE FOLDERS WRITABLE
+------------------------------
+Set these to 755 or 775 (some panels use 777; prefer the tightest value that works):
+
+    storage/
+    storage/app/backups/
+    storage/framework/
+    storage/framework/cache/
+    storage/framework/sessions/
+    storage/framework/views/
+    storage/logs/
+    bootstrap/cache/
+
+STEP 3 - CHOOSE THE DATABASE
+----------------------------
+Option A (recommended, no commands):
+    Upload database/install/mira.sqlite to database/database.sqlite
+    (rename it to database.sqlite). The database is pre-built and ready.
+
+Option B (automatic):
+    Do nothing. On the first page request, bootstrap/installer.php copies the bundled
+    database to database/database.sqlite.
+
+Option C (terminal or panel task runner):
+    php artisan migrate --seed
+
+The bundled database and the seeder produce the same schema. The bundled database is a
+clean install; the seeder additionally creates demo customers and delivery history.
+
+STEP 4 - OPEN THE SITE ONCE
+---------------------------
+Browse to your domain. On the first request Mira:
+
+1. creates .env from .env.example (production defaults),
+2. generates a random APP_KEY,
+3. copies the bundled SQLite database if one is missing,
+4. creates the storage folders.
+
+Nothing is overwritten on later requests. If you see "Mira is not installed yet", vendor/
+is missing or storage/ is not writable.
+
+STEP 5 - SET THE ADMIN HOST
+---------------------------
+The admin panel answers only on ADMIN_HOST. Edit .env in your file manager:
+
+    APP_URL=https://your-domain.com
+    ADMIN_HOST=admin.your-domain.com
+    APP_ENV=production
+    APP_DEBUG=false
+
+Create the subdomain (admin.your-domain.com) in your hosting panel and point it at the
+same document root. Then clear any cached config by deleting the files in bootstrap/cache/
+except .gitignore (or run `php artisan optimize:clear` if you have a terminal).
+
+If you cannot create a subdomain, set ADMIN_HOST to the same host as APP_URL. The admin
+panel will then be reachable at /login, /pages, etc. on that host. The separate host is
+stronger and recommended.
+
+STEP 6 - DOCUMENT ROOT
+----------------------
+Preferred: point the domain at public/.
+Fallback: point the domain at the project root. The included index.php, .htaccess and
+web.config make that work and block app/, config/, database/, storage/, vendor/, dotfiles,
+archives and .php source. Direct /public/... URLs redirect to their clean equivalent.
+
+STEP 7 - SIGN IN AND SECURE
+---------------------------
+Admin:    https://admin.your-domain.com/login
+Email:    admin@mira.local
+Password: Admin!Mira2026
+
+Immediately:
+- change the admin password,
+- change site name, support email and SEO defaults under Settings,
+- configure OAuth (Google/GitHub) under Settings -> OAuth if you want social sign-in,
+- configure MAIL_* in .env and send a test from Email templates,
+- add a cron job (see below),
+- if you imported the demo database, remove the demo customer.
+
+STEP 8 - CRON (OPTIONAL BUT RECOMMENDED)
+----------------------------------------
+Open Admin -> Cron & tasks and copy the token-protected URL:
+
+    https://your-domain.com/cron/TOKEN
+
+Add it as a daily cron job in cPanel/Plesk (Cron Jobs), or use:
+
+    wget -q -O /dev/null "https://your-domain.com/cron/TOKEN"
+
+Tasks: maintenance (prunes old logs), backup (database snapshot), cache (flush caches).
+On a VPS, one crontab entry is enough:
+
+    * * * * * cd /path/to/mira && php artisan schedule:run >> /dev/null 2>&1
+
+STEP 9 - BACKUPS
+----------------
+Admin -> Backups:
+- Download config: settings, pages, menus, redirects and email templates as JSON.
+- Import config: merges by key; never deletes.
+- Download database: SQLite file or MySQL/MariaDB SQL dump.
+- Store a snapshot: kept in storage/app/backups and pruned by retention.
+
+Treat both as secrets: they contain OAuth secrets and password/API-key hashes.
+
+TROUBLESHOOTING
+---------------
+500 error:
+  - check storage/logs/laravel.log
+  - confirm storage/ and bootstrap/cache/ are writable
+  - delete bootstrap/cache/config.php and bootstrap/cache/routes-*.php if present
+
+Admin returns 404:
+  - ADMIN_HOST must exactly match the host in the browser (no https://, no trailing slash)
+
+Admin returns 403:
+  - ADMIN_ALLOWED_IPS does not include your IP; leave it empty to allow all
+
+CSS missing:
+  - confirm public/assets/css/app.css exists and is readable
+  - if the document root is the project root, confirm .htaccess is uploaded
+
+Login redirect loop:
+  - confirm APP_URL matches the scheme and host you use (https vs http)
+  - set SESSION_SECURE_COOKIE=true only when serving over HTTPS
+
+Social button missing:
+  - enable the provider under Settings -> OAuth and provide both client ID and secret
+  - register the callback URL /auth/google/callback or /auth/github/callback
+
+More documentation is in docs/ (setup.md, operations.md, security.md, cms.md, seo.md,
+api.md). After the site is live you may delete INSTALL.txt and bootstrap/installer.php;
+the application does not need them.

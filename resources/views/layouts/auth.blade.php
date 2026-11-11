@@ -52,6 +52,18 @@
     </header>
 
     <main class="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-10">
+      @if (session('social_error'))
+        <div class="mb-5 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2.5 text-[12px] text-sub" role="alert">
+          <i data-lucide="circle-alert" class="mt-0.5 size-3.5 shrink-0 text-danger"></i>
+          <span>{{ session('social_error') }}</span>
+        </div>
+      @endif
+      @if (session('error'))
+        <div class="mb-5 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2.5 text-[12px] text-sub" role="alert">
+          <i data-lucide="circle-alert" class="mt-0.5 size-3.5 shrink-0 text-danger"></i>
+          <span>{{ session('error') }}</span>
+        </div>
+      @endif
       @yield('auth')
     </main>
 

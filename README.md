@@ -25,6 +25,16 @@ themes, Lucide icons, responsive from 375px up, and accessible focus/motion beha
   `robots.txt`.
 - **Configurable settings** — site identity, marketing copy, announcements, social links,
   analytics, email sender and SEO defaults are editable at runtime.
+- **Social sign-in** — Google and GitHub OAuth with automatic account linking. Credentials
+  live in the admin panel, with `.env` values as a fallback.
+- **Email templates** — 30 ready-made transactional emails, every one editable. Add your own,
+  preview with sample data, send a test, disable without breaking the flow. Sends are logged.
+- **Configuration and database backups** — export editable settings, pages, menus, redirects
+  and templates as one JSON file, merge it into another install, and download the database.
+- **Cron without a terminal** — scheduled maintenance, backups and cache rebuilds run from
+  a VPS crontab or a token-protected URL on shared hosting. Every run is recorded.
+- **Shared hosting or VPS** — ships a root `index.php`, `.htaccess` and `web.config`, plus a
+  bundled importable SQLite database and a first-request installer that needs no shell.
 - **Hardened defaults** — CSP and security headers, hashed API keys, CSRF on every form,
   throttled auth endpoints, hashed passwords and no exposed `.php` URLs.
 
@@ -74,6 +84,71 @@ Restart Apache and open:
 See [docs/setup.md](docs/setup.md) for Apache/Nginx examples, MySQL configuration and a
 production deployment checklist.
 
+## Install without a terminal
+
+Shared hosting usually gives you FTP and a control panel, not a shell. Mira supports that:
+
+1. Upload the whole project (including `vendor/`, or install Composer from your panel) and
+   make `storage/` and `bootstrap/cache/` writable.
+2. Upload the bundled `database/install/mira.sqlite` as `database/database.sqlite`, or just
+   let the first page request copy it for you.
+3. Open the site. `bootstrap/installer.php` creates `.env` from `.env.example`, generates
+   `APP_KEY`, copies the bundled database and creates the storage folders. No command needed.
+4. Sign in at `/login`, then set the admin host and real passwords.
+
+The bundled database is a clean install: 1 administrator, 11 CMS pages, navigation, all
+settings and 30 email templates. It contains no demo customers or delivery history.
+
+```text
+Admin:    admin@mira.local / Admin!Mira2026   (change immediately)
+Customer: none until someone registers
+```
+
+Terminal installs keep working exactly as before with `php artisan migrate --seed`; the
+seeder also includes demo data. Both paths produce the same schema.
+
+Full instructions, including root-document-root hosting with the included `index.php`,
+`.htaccess` and `web.config`, are in [docs/setup.md](docs/setup.md) and the root
+[INSTALL.txt](INSTALL.txt).
+
+## Social sign-in
+
+Google and GitHub are configured in **Admin → Settings → OAuth**; no restart is required.
+Register these callback URLs with the provider:
+
+```text
+https://example.com/auth/google/callback
+https://example.com/auth/github/callback
+```
+
+Buttons only appear when a provider is enabled *and* both a client ID and secret exist.
+`GOOGLE_*` / `GITHUB_*` in `.env` are a fallback for terminal-based deployments and are
+overridden by the admin values.
+
+## Email templates
+
+**Admin → Email templates** lists 30 ready-made messages covering account, security,
+billing, usage, notifications and system mail. Every template is editable, previewable and
+test-sendable. Templates use `{{ variable }}` placeholders; values are HTML-escaped and the
+branded layout wraps bodies that do not include their own `<html>` tag. Sending a test with
+`MAIL_MAILER=log` writes the message to `storage/logs/laravel.log`.
+
+## Backups and cron
+
+**Admin → Backups** downloads a JSON configuration file (settings, pages, menus, redirects,
+email templates), imports one back by merging by key, and downloads or stores database
+snapshots. **Admin → Cron & tasks** runs maintenance, backup and cache tasks, shows the run
+log and provides a token-protected `/cron/{token}` URL for panels without a shell.
+
+```bash
+php artisan mira:run-task all        # maintenance + backup + cache
+php artisan mira:run-task backup     # single task
+```
+
+VPS crontab: `* * * * * cd /var/www/mira && php artisan schedule:run`. Shared hosting:
+schedule the web cron URL once a day in cPanel → Cron Jobs. Both options are documented on
+the Cron & tasks page and in [docs/setup.md](docs/setup.md).
+
 ## Demo credentials
 
 | Area | Email | Password |
@@ -81,14 +156,16 @@ production deployment checklist.
 | Admin CMS (`admin.mira.localhost`) | `admin@mira.local` | `Admin!Mira2026` |
 | Customer dashboard (`mira.localhost`) | `kabir@acme.dev` | `password` |
 
-Change both before deploying. The seeder creates 3 projects, 11 pages, 318 subscribers,
-12 notifications, delivery history, keys and webhooks.
+Change both before deploying. The terminal seeder creates 3 projects, 11 pages, 318
+subscribers, 12 notifications, delivery history, keys and webhooks. The bundled importable
+database is a clean install: admin only, no demo customer or delivery history.
 
 ## Commands
 
 ```bash
 php artisan migrate:fresh --seed   # reset demo data
 php artisan serve                  # simple PHP server (single host)
+php artisan mira:run-task all      # maintenance, backup and cache tasks
 npm run build                      # copy JS + compile minified Tailwind CSS
 npm run dev                        # same, with CSS watch
 php artisan optimize:clear         # clear config/route/view/cache
@@ -108,7 +185,9 @@ app/Http/Middleware/           host isolation, admin IP/timeout/super, security 
 app/Models/                    Page, Menu, Redirect, Setting, Project, Subscriber, ...
 app/Support/                   Settings, PageRepository, SEO, DashboardData, dispatchers
 database/migrations/           schema
-database/seeders/              demo content and accounts
+database/install/              bundled importable SQLite database
+database/seeders/              demo content, platform defaults and email templates
+bootstrap/installer.php        first-request installer for shared hosting
 resources/views/site/          marketing templates (home, docs, status, default)
 resources/views/dashboard/     customer dashboard views
 resources/views/admin/         admin CMS views
@@ -122,6 +201,7 @@ _legacy/                       original static frontend (reference only)
 ## Documentation
 
 - [Setup and deployment](docs/setup.md)
+- [Email templates, backups and cron](docs/operations.md)
 - [HTTP API](docs/api.md)
 - [CMS and configuration](docs/cms.md)
 - [Security model](docs/security.md)

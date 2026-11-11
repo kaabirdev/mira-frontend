@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Project;
 use App\Models\User;
+use App\Support\MailTemplates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -86,6 +87,14 @@ class AuthController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+
+        MailTemplates::send('welcome', $user->email, [
+            'name' => $user->name,
+            'email' => $user->email,
+            'limit' => number_format((int) config('mira.daily_free_units', 1000)),
+            'dashboard_url' => route('dashboard'),
+            'docs_url' => url(page_path('docs')),
+        ]);
 
         return redirect()->route('dashboard');
     }

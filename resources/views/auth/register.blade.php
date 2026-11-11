@@ -78,6 +78,8 @@
     </button>
   </form>
 
+  @include('partials.social-buttons')
+
   <p class="mt-6 text-center text-[13px] text-sub">
     Already have an account? <a href="{{ route('login') }}" class="link">Sign in</a>
   </p>

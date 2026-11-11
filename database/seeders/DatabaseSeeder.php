@@ -46,6 +46,7 @@ class DatabaseSeeder extends Seeder
         $this->seedPages();
         $this->seedSettings();
         $this->seedMenus();
+        $this->call(PlatformSeeder::class);
 
         $projects = [
             ['name' => 'Acme Production', 'slug' => 'acme-production', 'environment' => 'live', 'created' => 214],

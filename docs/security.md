@@ -49,6 +49,10 @@ different backends, do that as defence in depth.
   default). Passwords are never written to logs or audit records.
 - Project-scoped authorization is checked on every project, subscriber, key and webhook
   mutation (`project.user_id === auth()->id()`).
+- Social sign-in is customer-only. It never authenticates the admin guard, requires a
+  verified provider email, links to an existing customer by email, and is rate limited to
+  30 requests/minute. The redirect and callback routes return 404 unless the provider is
+  both enabled and fully configured.
 
 ## API keys
 
@@ -97,12 +101,30 @@ The CSP allows inline scripts and `unsafe-eval` because Alpine.js and the dashbo
 script rely on them. If you remove Alpine or move to nonce-based bootstrapping, tighten
 `script-src` accordingly.
 
+## Scheduled endpoints and backups
+
+- The shared-hosting cron endpoint is `GET|POST /cron/{token}`. The token is compared with
+  `hash_equals`, an unknown token returns 404, the route is throttled to 20 requests/minute,
+  and only the three whitelisted tasks can run. It cannot execute arbitrary Artisan commands.
+- Rotate the token from **Admin → Cron & tasks** if it leaks. Every run is recorded.
+- Configuration exports can contain OAuth client secrets; database exports contain password
+  and API-key hashes plus customer data. Both are downloaded only over an authenticated admin
+  session, are audited, and should be stored encrypted and deleted when no longer needed.
+- Stored snapshots live in `storage/app/backups` (outside the web root) and are pruned by
+  retention settings.
+
 ## URL and file safety
 
-- The web root is `public/`; application code, `.env`, `storage/` and `vendor/` are outside
-  it.
+- The preferred web root is `public/`; application code, `.env`, `storage/` and `vendor/`
+  are outside it.
 - `public/.htaccess` rewrites all non-file requests to `index.php`. URLs never contain
-  `.php`.
+  `.php`, and a direct `/public/...` request redirects to its clean equivalent.
+- For hosts that force the project root as document root, the bundled `index.php`,
+  `.htaccess` and `web.config` block `app/`, `bootstrap/`, `config/`, `database/`, `docs/`,
+  `resources/`, `routes/`, `storage/`, `tests/`, `vendor/`, dotfiles, archives, SQLite files
+  and Composer files. `/index.php` redirects to `/`.
+- The first-request installer only creates missing files: it never overwrites an existing
+  `.env`, `APP_KEY` or database.
 - Unknown paths return 404 from the CMS catch-all.
 - Directory listing is disabled in the shipped Apache configuration.
 - Uploads are not part of the current feature set. If you add them, store them outside the
@@ -111,8 +133,10 @@ script rely on them. If you remove Alpine or move to nonce-based bootstrapping, 
 ## Data handling
 
 - All persisted content and delivery history live in the database; back it up.
-- Secrets (`APP_KEY`, database credentials, `ADMIN_ALLOWED_IPS`) belong in `.env`, not in
-  the settings table.
+- Secrets (`APP_KEY`, database credentials, mail credentials, `ADMIN_ALLOWED_IPS`) belong in
+  `.env`. OAuth client secrets and the cron token live in the settings table with the
+  write-only `secret` type so they can be rotated without file access; they are never
+  returned to templates or JSON.
 - The admin panel can edit HTML content. Treat admin access as equivalent to code access and
   keep the IP allowlist and strong passwords in place.
 - Set `SESSION_SECURE_COOKIE=true` and serve HTTPS in production.

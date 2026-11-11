@@ -11,6 +11,9 @@
       ],
       'Platform' => [
           ['route' => 'admin.projects.index', 'match' => 'admin.projects.*', 'label' => 'Projects', 'icon' => 'folder-kanban'],
+          ['route' => 'admin.emails.index', 'match' => 'admin.emails.*', 'label' => 'Email templates', 'icon' => 'mail'],
+          ['route' => 'admin.backups.index', 'match' => 'admin.backups.*', 'label' => 'Backups', 'icon' => 'database'],
+          ['route' => 'admin.system.index', 'match' => 'admin.system.*', 'label' => 'Cron & tasks', 'icon' => 'timer'],
           ['route' => 'admin.settings.index', 'match' => 'admin.settings.*', 'label' => 'Settings', 'icon' => 'settings'],
       ],
       'Security' => array_values(array_filter([

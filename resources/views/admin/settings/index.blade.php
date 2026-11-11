@@ -51,6 +51,8 @@
               <textarea id="setting-{{ $setting->id }}" name="settings[{{ $setting->key }}]" rows="6" class="textarea font-mono text-[11px]" spellcheck="false">{{ old('settings.'.$setting->key, $setting->value) }}</textarea>
             @elseif ($setting->type === 'integer')
               <input id="setting-{{ $setting->id }}" name="settings[{{ $setting->key }}]" type="number" value="{{ old('settings.'.$setting->key, $setting->value) }}" class="input">
+            @elseif ($setting->type === 'secret')
+              <input id="setting-{{ $setting->id }}" name="settings[{{ $setting->key }}]" type="password" value="" class="input font-mono" placeholder="{{ $setting->value ? 'Stored — leave blank to keep' : 'Not set' }}" autocomplete="new-password">
             @else
               <input id="setting-{{ $setting->id }}" name="settings[{{ $setting->key }}]" type="text" value="{{ old('settings.'.$setting->key, $setting->value) }}" class="input">
             @endif
@@ -97,6 +99,7 @@
             <option value="boolean">Boolean</option>
             <option value="integer">Integer</option>
             <option value="json">JSON</option>
+            <option value="secret">Secret (write-only)</option>
           </select>
         </div>
         <div class="sm:col-span-2">

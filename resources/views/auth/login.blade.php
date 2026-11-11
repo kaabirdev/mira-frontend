@@ -56,6 +56,8 @@
     </button>
   </form>
 
+  @include('partials.social-buttons')
+
   <p class="mt-6 text-center text-[13px] text-sub">
     New to {{ mira_brand('name', 'Mira') }}? <a href="{{ route('register') }}" class="link">Create a free account</a>
   </p>

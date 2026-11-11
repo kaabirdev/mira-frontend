@@ -36,6 +36,41 @@ npm run build
 If `database/database.sqlite` is missing, create an empty file before migrating
 (`touch database/database.sqlite`, or `type nul > database\database.sqlite` on Windows).
 
+### Install without a terminal (shared hosting)
+
+Every shared hosting account can run Mira without shell access:
+
+1. Upload the project, including `vendor/` (or use your panel's Composer tool). Node.js is
+   only needed if you change CSS or JavaScript; built assets are included.
+2. Make `storage/` and `bootstrap/cache/` writable (usually `755` or `775`).
+3. Either upload `database/install/mira.sqlite` to `database/database.sqlite`, or just open
+   the site: `bootstrap/installer.php` copies it on the first request.
+4. Open the site once. The installer also creates `.env` from `.env.example`, writes a random
+   `APP_KEY`, creates storage folders and retries safely on later requests.
+
+The bundled database is a clean install (1 admin, 11 pages, menus, 46 settings, 30 email
+templates, no demo customers). The terminal seeder remains available as an alternative and
+also loads demo data.
+
+The installer only creates missing files; it never overwrites an existing `.env` or
+database. For extra safety, delete `bootstrap/installer.php` and `INSTALL.txt` after the
+site is live, or leave them in place because every step becomes a no-op.
+
+### Root document root (no `public/` targeting)
+
+Some hosts will not let you point a domain at `public/`. Mira includes a root `index.php`,
+`.htaccess` (Apache) and `web.config` (IIS) for that case:
+
+- `index.php` serves built assets from `public/` and boots the Laravel front controller.
+- `.htaccess` blocks `app/`, `config/`, `database/`, `storage/`, `vendor/`, dotfiles,
+  archives and `.php` source, then maps requests into `public/`.
+- `public/.htaccess` redirects any direct `/public/...` URL to its clean equivalent, so
+  `/public/index.php` becomes `/`.
+- URLs never expose `.php`: `/index.php` redirects to `/`.
+
+When possible, prefer pointing the document root at `public/`; the root mode exists for
+hosts that cannot.
+
 ### Environment
 
 `.env.example` documents every Mira-specific key:
@@ -48,9 +83,24 @@ If `database/database.sqlite` is missing, create an empty file before migrating
 | `ADMIN_SESSION_TIMEOUT` | Admin idle timeout in minutes | `60` |
 | `MIRA_DAILY_FREE_UNITS` | Daily quota per project | `1000` |
 | `MIRA_PAGE_CACHE_TTL` | Page/settings cache seconds | `300` |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth fallback when the admin values are empty | empty |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth fallback when the admin values are empty | empty |
 
 `ADMIN_HOST` must exactly match the host the browser requests. Use a dedicated subdomain
 in production, for example `admin.example.com`.
+
+OAuth credentials are normally stored in the database through **Admin → Settings → OAuth**,
+so they can be changed without editing files or restarting PHP. The `GOOGLE_*` and
+`GITHUB_*` values above are only a fallback for terminal deployments. Callback URLs:
+
+```text
+https://example.com/auth/google/callback
+https://example.com/auth/github/callback
+```
+
+For local development use `http://mira.localhost/auth/google/callback` and the equivalent
+GitHub URL. Buttons only render when a provider is enabled and both credentials exist; the
+redirect routes return 404 otherwise.
 
 ### MySQL instead of SQLite
 
@@ -171,10 +221,13 @@ Rebuild after changing Blade classes, `resources/css/app.css` or `resources/js/*
 
 ## 6. Accounts
 
-The seeder creates:
+The terminal seeder creates:
 
 - Admin: `admin@mira.local` / `Admin!Mira2026`
 - Customer: `kabir@acme.dev` / `password`
+
+The bundled importable database (`database/install/mira.sqlite`) contains the same admin,
+pages, settings, menus and templates but no demo customer or delivery history.
 
 After signing into the admin host you can create additional admins under **Admins**
 (super administrators only), change your password, and manage pages, menus, redirects,
@@ -188,13 +241,18 @@ settings and the audit log. New customers can self-register on the public site.
 4. Serve exclusively over HTTPS and set `SESSION_SECURE_COOKIE=true`.
 5. Set `ADMIN_ALLOWED_IPS` to your office/VPN ranges when practical.
 6. Replace the seeded admin and customer passwords, or remove the demo accounts.
-7. Configure MySQL backups; the database holds all pages, settings and delivery history.
+7. Configure backups; the database holds all pages, settings and delivery history. Use
+   **Admin → Backups** or the daily `backup` task.
 8. Run `php artisan optimize` (config/route/view cache) and `npm run build`.
-9. Ensure `storage/` and `bootstrap/cache/` are writable and the web root is `public/`.
+9. Ensure `storage/` and `bootstrap/cache/` are writable and the web root is `public/` when
+   possible, or the project root with the bundled `index.php` and `.htaccess`.
 10. Keep `.env`, `storage/`, `vendor/` and `node_modules/` outside the served directory.
 11. Point the same document root at both hosts; isolate them at the DNS/proxy layer if
     your infrastructure supports it.
-12. Review `docs/security.md` before going live.
+12. Configure `MAIL_*`, then send a test from **Admin → Email templates**.
+13. Add the scheduler (`schedule:run` or the web cron URL) and confirm a run appears under
+    **Admin → Cron & tasks**.
+14. Review `docs/security.md` before going live.
 
 ## 8. Operations
 
@@ -202,9 +260,74 @@ settings and the audit log. New customers can self-register on the public site.
   or rebuilding from the admin panel flushes the relevant keys.
 - Queues: the demo transport processes sends synchronously. If you move delivery to a
   queue, run `php artisan queue:work` under a supervisor.
-- The scheduler is available for future jobs; add `php artisan schedule:run` to cron only
-  if you introduce scheduled tasks.
 - Logs are written to `storage/logs/laravel.log` by default.
+
+### Scheduled tasks
+
+`routes/console.php` registers three tasks:
+
+| Task | Schedule | What it does |
+| --- | --- | --- |
+| `maintenance` | daily 02:15 | Prunes old deliveries, webhook attempts, audit rows, email logs and expired reset tokens |
+| `backup` | daily 02:45 | Writes a database snapshot to `storage/app/backups` and applies retention |
+| `cache` | Mondays 03:15 | Flushes page, settings and navigation caches |
+
+Every task is whitelisted in `App\Support\CronRunner`, records a row in `cron_runs`, and can
+be run manually:
+
+```bash
+php artisan mira:run-task all
+php artisan mira:run-task maintenance
+php artisan mira:run-task backup
+php artisan mira:run-task cache
+```
+
+**VPS / dedicated server** — one crontab entry is enough:
+
+```cron
+* * * * * cd /var/www/mira && php artisan schedule:run >> /dev/null 2>&1
+```
+
+**Shared hosting without a shell** — copy the token-protected URL from
+**Admin → Cron & tasks** and add it as a daily cron job (cPanel → Cron Jobs):
+
+```text
+https://example.com/cron/TOKEN
+https://example.com/cron/TOKEN?task=backup
+```
+
+The endpoint accepts `GET` or `POST`, returns JSON, is rate limited, and returns 404 for an
+unknown token. Rotate the token from the same page if it leaks. Hosting panels that only
+accept commands can use
+`wget -q -O /dev/null "https://example.com/cron/TOKEN"`.
+
+**Windows** — Task Scheduler can run
+`C:\xampp\php\php.exe C:\xampp\htdocs\mira\artisan mira:run-task all` daily.
+
+Retention windows are settings under the `backup` and `maintenance` groups, so they can be
+changed without a deploy.
+
+### Backups
+
+**Admin → Backups** provides two independent backups:
+
+- **Configuration (JSON)** — settings, pages, menus, redirects and email templates. Import
+  merges by stable key and never deletes records. Useful for staging → production and for
+  reviewing configuration in version control.
+- **Database** — SQLite streams the live `.sqlite` file; MySQL/MariaDB generates a portable
+  SQL dump. Snapshots can be stored in `storage/app/backups` and downloaded later.
+
+Treat both as secrets: the configuration file can contain OAuth client secrets and the
+database contains password hashes, API key hashes and customer data. See
+[docs/operations.md](operations.md) for details.
+
+### Email
+
+All transactional email is rendered from database templates. With `MAIL_MAILER=log` (the
+default for local development), messages are written to `storage/logs/laravel.log` instead
+of being delivered. Configure `MAIL_*` in `.env` for SMTP or a transactional provider, and
+set the from address under **Admin → Settings → Email**. See
+[docs/operations.md](operations.md).
 
 ## 9. Troubleshooting
 
