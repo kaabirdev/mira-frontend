@@ -1,17 +1,13 @@
 {
   "name": "mira",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Mira — push notification infrastructure SaaS with a configurable CMS.",
+  "private": true,
+  "type": "module",
   "scripts": {
-    "build": "node build.mjs && tailwindcss -i ./src/styles/app.css -o ./assets/css/app.css --minify",
-    "dev": "node build.mjs && tailwindcss -i ./src/styles/app.css -o ./assets/css/app.css --watch",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "node scripts/copy-assets.mjs && tailwindcss -i ./resources/css/app.css -o ./public/assets/css/app.css --minify",
+    "dev": "node scripts/copy-assets.mjs && tailwindcss -i ./resources/css/app.css -o ./public/assets/css/app.css --watch"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
   "devDependencies": {
     "tailwindcss": "^3.4.17"
   },

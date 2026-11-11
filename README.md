@@ -1,83 +1,143 @@
-# Mira — push notification dashboard
+# Mira
 
-Frontend for Mira, a push-notification SaaS for Web Push, Android (FCM) and iOS (APNs).
-Built as static HTML with a small Node build step so the markup can be ported to Laravel
-Blade without restructuring the pages.
+Mira is a production-oriented push notification SaaS built on Laravel 12. It ships a
+marketing site, a customer dashboard, a real REST API, and a separately-hosted admin CMS
+that can rename any public page, manage navigation, redirects and SEO metadata without a
+deploy.
+
+The interface keeps the original Swiss/minimal design: light by default, dark and system
+themes, Lucide icons, responsive from 375px up, and accessible focus/motion behaviour.
+
+## Features
+
+- **Dynamic marketing site** — every public page is a database record with its own URL
+  handle, template, content and SEO fields.
+- **Editable handles** — rename `/pricing` to `/pricing-list` in the admin panel. The old
+  handle becomes a permanent 301 automatically.
+- **Separate admin host** — the CMS only answers on `ADMIN_HOST`, with its own guard,
+  idle timeout, optional IP allowlist, audit log and rate limiting.
+- **Real dashboard backend** — projects, subscribers, notifications, deliveries, API keys,
+  webhooks, usage and profile/password changes all persist in the database.
+- **Delivery engine** — quota reservation before queueing, synchronous demo transport,
+  delivery attempts, statuses and HMAC-SHA256 signed webhooks.
+- **SEO controls** — per-page titles, descriptions, keywords, canonicals, robots, Open
+  Graph, Twitter cards, JSON-LD, verification codes, generated `sitemap.xml` and
+  `robots.txt`.
+- **Configurable settings** — site identity, marketing copy, announcements, social links,
+  analytics, email sender and SEO defaults are editable at runtime.
+- **Hardened defaults** — CSP and security headers, hashed API keys, CSRF on every form,
+  throttled auth endpoints, hashed passwords and no exposed `.php` URLs.
 
 ## Requirements
 
+- PHP 8.2+ with `pdo_sqlite`, `mbstring`, `openssl`, `fileinfo`, `zip`
+- Composer 2
 - Node.js 20+ (tested on Node 26)
-- Any static host. The project is currently served by XAMPP at <http://localhost/mira/>.
+- A web server with rewrites enabled (Apache/XAMPP or Nginx)
+
+SQLite is the default database. MySQL/MariaDB works by changing `DB_*` in `.env`.
+
+## Quick start
+
+```bash
+composer install
+cp .env.example .env          # Windows: copy .env.example .env
+php artisan key:generate
+php artisan migrate --seed
+npm install
+npm run build
+```
+
+If `database/database.sqlite` does not exist, create an empty file first (`touch
+database/database.sqlite`, or `type nul > database\database.sqlite` on Windows). Laravel
+also offers to create it during `migrate`.
+
+Then point a virtual host at `public/` and map the two local hostnames:
+
+```
+127.0.0.1  mira.localhost
+127.0.0.1  admin.mira.localhost
+```
+
+On Windows, run the helper from an elevated PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/setup-hosts.ps1
+```
+
+Restart Apache and open:
+
+- Site: <http://mira.localhost>
+- Dashboard: <http://mira.localhost/app>
+- Admin: <http://admin.mira.localhost>
+
+See [docs/setup.md](docs/setup.md) for Apache/Nginx examples, MySQL configuration and a
+production deployment checklist.
+
+## Demo credentials
+
+| Area | Email | Password |
+| --- | --- | --- |
+| Admin CMS (`admin.mira.localhost`) | `admin@mira.local` | `Admin!Mira2026` |
+| Customer dashboard (`mira.localhost`) | `kabir@acme.dev` | `password` |
+
+Change both before deploying. The seeder creates 3 projects, 11 pages, 318 subscribers,
+12 notifications, delivery history, keys and webhooks.
 
 ## Commands
 
 ```bash
-npm install         # once
-npm run build       # build pages + minified CSS
-npm run dev         # rebuild pages and watch CSS
+php artisan migrate:fresh --seed   # reset demo data
+php artisan serve                  # simple PHP server (single host)
+npm run build                      # copy JS + compile minified Tailwind CSS
+npm run dev                        # same, with CSS watch
+php artisan optimize:clear         # clear config/route/view/cache
 ```
 
-`build.mjs` expands partials into `src/pages/*.html`, rewrites `%BASE%` for nested pages,
-copies JS, fonts, vendor libraries and the favicon, then Tailwind compiles
-`src/styles/app.css` into `assets/css/app.css`.
+The frontend has no Vite step. `npm run build` copies `resources/js/*.js` into
+`public/assets/js` and compiles `resources/css/app.css` into
+`public/assets/css/app.css`.
 
-## Structure
+## Project structure
 
 ```
-src/pages/          page sources (marketing + dashboard)
-src/partials/       head, sidebar, topbar, script includes
-src/styles/app.css  design tokens and components
-src/js/data.js      deterministic demo dataset shaped like API responses
-src/js/ui.js        theme, sidebar, palette, dialogs, toasts, table hints
-src/js/app.js       dashboard tables, forms, charts, CRUD demos
-src/js/auth.js      login / register validation
-src/js/docs.js      docs navigation, scrollspy, filter, copy
-src/js/status.js    status page uptime bars and subscribe form
-assets/             build output (CSS, JS, vendor, fonts, favicon)
-app/                built dashboard pages
+app/Http/Controllers/          site, auth, dashboard and admin controllers
+app/Http/Controllers/Api/      dashboard JSON API
+app/Http/Controllers/Api/V1/   public REST API (v1)
+app/Http/Middleware/           host isolation, admin IP/timeout/super, security headers
+app/Models/                    Page, Menu, Redirect, Setting, Project, Subscriber, ...
+app/Support/                   Settings, PageRepository, SEO, DashboardData, dispatchers
+database/migrations/           schema
+database/seeders/              demo content and accounts
+resources/views/site/          marketing templates (home, docs, status, default)
+resources/views/dashboard/     customer dashboard views
+resources/views/admin/         admin CMS views
+resources/js/                  dashboard UI, tables, dialogs, charts
+resources/css/app.css          Tailwind entry and design tokens
+routes/web.php                 admin-first routes, public site, dashboard
+routes/api.php                 /v1 endpoints
+_legacy/                       original static frontend (reference only)
 ```
 
-Built pages are written to the repository root and `app/`; edit `src/` and rebuild rather
-than editing the generated HTML.
+## Documentation
 
-## Product rules encoded in the UI
+- [Setup and deployment](docs/setup.md)
+- [HTTP API](docs/api.md)
+- [CMS and configuration](docs/cms.md)
+- [Security model](docs/security.md)
+- [SEO and structured data](docs/seo.md)
+
+## Product rules
 
 - Delivery statuses are `Pending`, `Queued`, `Processing`, `Accepted`, `Failed`, `Expired`.
-- `Accepted` means the provider accepted the message. It is explicitly **not** proof that a
-  device displayed it; open/display events are tracked separately.
-- Every project gets 1,000 free delivery units per day. Sends reserve units atomically before
-  queueing, and quota warnings appear at 80%.
-- Secret keys use `mira_sk_` and are shown exactly once. Publishable keys use `mira_pk_`,
-  are limited to `subscribers:write`, and can never read data or send notifications.
-- Webhooks are signed with HMAC-SHA256 over `timestamp + "." + rawBody`.
+- `Accepted` means the provider accepted the message — not that a device displayed it.
+- Every project has 1,000 free delivery units per day by default
+  (`MIRA_DAILY_FREE_UNITS`); units are reserved before queueing and warnings start at 80%.
+- Secret API keys use `mira_sk_`, are shown once and stored hashed. Publishable keys use
+  `mira_pk_` and can only call `subscribers:write`.
+- Webhooks are signed with HMAC-SHA256 over `timestamp + "." + rawBody` in
+  `X-Mira-Signature`, with `X-Mira-Timestamp` for replay protection.
 
-## Theming and accessibility
+## License
 
-- Light theme by default, plus dark and system modes. The choice is persisted in
-  `localStorage` under `mira-theme`.
-- Tokens are CSS variables on `data-theme`; there are no runtime CDN dependencies.
-- Focus states are visible, motion respects `prefers-reduced-motion`, and tables show a
-  horizontal-scroll hint on narrow screens.
-- Lighthouse (accessibility, best practices, SEO) scores 100 on the audited marketing,
-  auth, docs, overview, usage and data-table pages.
-
-## Demo data and backend hand-off
-
-There is no backend yet. All mutations are in memory and reset on reload. `src/js/data.js`
-is shaped like the future REST responses; replace the direct reads of `window.MiraData` in
-`src/js/app.js` with `fetch()` calls when the Laravel API is ready.
-
-When porting to Blade:
-
-1. Move `src/pages/*.html` into `resources/views/` and replace `@include partials/...`
-   comments with Blade includes.
-2. Replace `%BASE%` with Laravel `url()`/`asset()` helpers.
-3. Keep `src/styles/app.css` as the Tailwind entry and point `content` globs at the Blade
-   views.
-4. Serve the same JS modules from `public/js/` and the vendored libraries from
-   `public/vendor/`.
-
-## Demo credential
-
-Login accepts any valid email and any password of 8 or more characters; it redirects to the
-dashboard. No credentials leave the browser.
+The application code is provided for the Mira project. Laravel itself is MIT licensed.

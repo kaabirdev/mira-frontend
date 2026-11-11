@@ -1,0 +1,165 @@
+<?php
+
+use App\Http\Controllers\Admin;
+use App\Http\Controllers\Api\DashboardApiController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\SiteController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Admin panel — only answers on the configured admin host
+|--------------------------------------------------------------------------
+|
+| Registered before the customer routes so that /login on the admin host is
+| never swallowed by the customer login route. The domain constraint makes
+| these routes invisible on every other host.
+|
+*/
+$adminHost = (string) config('mira.admin_host');
+
+Route::domain($adminHost)
+    ->middleware(['admin.host', 'admin.ip'])
+    ->name('admin.')
+    ->group(function () {
+        Route::get('/login', [Admin\AuthController::class, 'showLogin'])->name('login');
+        Route::post('/login', [Admin\AuthController::class, 'login'])->middleware('throttle:10,1')->name('login.attempt');
+        Route::post('/logout', [Admin\AuthController::class, 'logout'])->middleware('auth:admin')->name('logout');
+
+        Route::middleware(['auth:admin', 'admin.timeout'])->group(function () {
+            Route::get('/', [Admin\DashboardController::class, 'index'])->name('dashboard');
+
+            Route::get('/pages', [Admin\PageController::class, 'index'])->name('pages.index');
+            Route::get('/pages/create', [Admin\PageController::class, 'create'])->name('pages.create');
+            Route::post('/pages', [Admin\PageController::class, 'store'])->name('pages.store');
+            Route::get('/pages/{page}/edit', [Admin\PageController::class, 'edit'])->name('pages.edit');
+            Route::put('/pages/{page}', [Admin\PageController::class, 'update'])->name('pages.update');
+            Route::delete('/pages/{page}', [Admin\PageController::class, 'destroy'])->name('pages.destroy');
+            Route::post('/pages/{page}/toggle', [Admin\PageController::class, 'toggle'])->name('pages.toggle');
+            Route::get('/pages/{page}/preview', [Admin\PageController::class, 'preview'])->name('pages.preview');
+
+            Route::get('/seo', [Admin\SeoController::class, 'index'])->name('seo.index');
+            Route::post('/seo/rebuild', [Admin\SeoController::class, 'rebuild'])->name('seo.rebuild');
+
+            Route::get('/menus', [Admin\MenuController::class, 'index'])->name('menus.index');
+            Route::get('/menus/create', [Admin\MenuController::class, 'create'])->name('menus.create');
+            Route::post('/menus', [Admin\MenuController::class, 'store'])->name('menus.store');
+            Route::get('/menus/{menu}/edit', [Admin\MenuController::class, 'edit'])->name('menus.edit');
+            Route::put('/menus/{menu}', [Admin\MenuController::class, 'update'])->name('menus.update');
+            Route::delete('/menus/{menu}', [Admin\MenuController::class, 'destroy'])->name('menus.destroy');
+
+            Route::get('/redirects', [Admin\RedirectController::class, 'index'])->name('redirects.index');
+            Route::post('/redirects', [Admin\RedirectController::class, 'store'])->name('redirects.store');
+            Route::put('/redirects/{redirect}', [Admin\RedirectController::class, 'update'])->name('redirects.update');
+            Route::delete('/redirects/{redirect}', [Admin\RedirectController::class, 'destroy'])->name('redirects.destroy');
+
+            Route::get('/settings', [Admin\SettingController::class, 'index'])->name('settings.index');
+            Route::post('/settings', [Admin\SettingController::class, 'update'])->name('settings.update');
+            Route::post('/settings/create', [Admin\SettingController::class, 'store'])->name('settings.store');
+            Route::delete('/settings/{setting}', [Admin\SettingController::class, 'destroy'])->name('settings.destroy');
+
+            Route::get('/projects', [Admin\ProjectController::class, 'index'])->name('projects.index');
+            Route::post('/projects/{project}/toggle', [Admin\ProjectController::class, 'toggle'])->name('projects.toggle');
+
+            Route::middleware('admin.super')->group(function () {
+                Route::get('/admins', [Admin\AdminUserController::class, 'index'])->name('admins.index');
+                Route::get('/admins/create', [Admin\AdminUserController::class, 'create'])->name('admins.create');
+                Route::post('/admins', [Admin\AdminUserController::class, 'store'])->name('admins.store');
+                Route::get('/admins/{admin}/edit', [Admin\AdminUserController::class, 'edit'])->name('admins.edit');
+                Route::put('/admins/{admin}', [Admin\AdminUserController::class, 'update'])->name('admins.update');
+                Route::delete('/admins/{admin}', [Admin\AdminUserController::class, 'destroy'])->name('admins.destroy');
+            });
+
+            Route::get('/audit', [Admin\AuditController::class, 'index'])->name('audit.index');
+        });
+
+        /*
+         * Unknown paths on the admin host must not fall through to public
+         * routes. Answer them here so the two route sets stay isolated.
+         */
+        Route::any('/{path}', fn () => abort(404))->where('path', '.*');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Public site, customer auth and dashboard — never on the admin host
+|--------------------------------------------------------------------------
+*/
+Route::middleware('public.host')->group(function () {
+    /*
+    |----------------------------------------------------------------------
+    | Public site (dynamic CMS pages)
+    |----------------------------------------------------------------------
+    */
+    Route::get('/', [SiteController::class, 'show'])->name('home');
+    Route::get('/sitemap.xml', [SiteController::class, 'sitemap'])->name('sitemap');
+    Route::get('/robots.txt', [SiteController::class, 'robots'])->name('robots');
+
+    /*
+    |----------------------------------------------------------------------
+    | Customer authentication
+    |----------------------------------------------------------------------
+    */
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login.attempt');
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'store'])->middleware('throttle:5,1')->name('register.store');
+    Route::get('/forgot-password', [PasswordResetController::class, 'request'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'email'])->middleware('throttle:5,1')->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'reset'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'update'])->name('password.update');
+    Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+
+    /*
+    |----------------------------------------------------------------------
+    | Dashboard
+    |----------------------------------------------------------------------
+    */
+    Route::middleware('auth')->prefix('app')->group(function () {
+        Route::get('/', [DashboardController::class, 'show'])->name('dashboard');
+        Route::get('/projects', [DashboardController::class, 'show'])->defaults('page', 'projects')->name('dashboard.projects');
+        Route::get('/subscribers', [DashboardController::class, 'show'])->defaults('page', 'subscribers')->name('dashboard.subscribers');
+        Route::get('/notifications', [DashboardController::class, 'show'])->defaults('page', 'notifications')->name('dashboard.notifications');
+        Route::get('/notifications/{id}', [DashboardController::class, 'notification'])->name('dashboard.notification');
+        Route::get('/deliveries', [DashboardController::class, 'show'])->defaults('page', 'deliveries')->name('dashboard.deliveries');
+        Route::get('/analytics', [DashboardController::class, 'show'])->defaults('page', 'analytics')->name('dashboard.analytics');
+        Route::get('/api-keys', [DashboardController::class, 'show'])->defaults('page', 'api-keys')->name('dashboard.keys');
+        Route::get('/webhooks', [DashboardController::class, 'show'])->defaults('page', 'webhooks')->name('dashboard.webhooks');
+        Route::get('/usage', [DashboardController::class, 'show'])->defaults('page', 'usage')->name('dashboard.usage');
+        Route::get('/settings', [DashboardController::class, 'show'])->defaults('page', 'settings')->name('dashboard.settings');
+
+        Route::post('/projects/{project}/select', [DashboardController::class, 'selectProject'])->name('dashboard.project.select');
+    });
+
+    /*
+    |----------------------------------------------------------------------
+    | Dashboard JSON API
+    |----------------------------------------------------------------------
+    */
+    Route::middleware(['auth', 'throttle:120,1'])->prefix('app/api')->name('dashboard.api.')->group(function () {
+        Route::get('/data', [DashboardApiController::class, 'data'])->name('data');
+        Route::post('/projects', [DashboardApiController::class, 'storeProject'])->name('projects.store');
+        Route::post('/projects/{project}/select', [DashboardApiController::class, 'selectProject'])->name('projects.select');
+        Route::post('/subscribers', [DashboardApiController::class, 'storeSubscriber'])->name('subscribers.store');
+        Route::delete('/subscribers/{subscriber}', [DashboardApiController::class, 'destroySubscriber'])->name('subscribers.destroy');
+        Route::post('/notifications', [DashboardApiController::class, 'storeNotification'])->name('notifications.store');
+        Route::get('/notifications/{uuid}', [DashboardApiController::class, 'showNotification'])->name('notifications.show');
+        Route::post('/keys', [DashboardApiController::class, 'storeKey'])->name('keys.store');
+        Route::post('/keys/{apiKey}/revoke', [DashboardApiController::class, 'revokeKey'])->name('keys.revoke');
+        Route::post('/webhooks', [DashboardApiController::class, 'storeWebhook'])->name('webhooks.store');
+        Route::patch('/webhooks/{webhook}/toggle', [DashboardApiController::class, 'toggleWebhook'])->name('webhooks.toggle');
+        Route::delete('/webhooks/{webhook}', [DashboardApiController::class, 'destroyWebhook'])->name('webhooks.destroy');
+        Route::post('/webhooks/{webhook}/test', [DashboardApiController::class, 'testWebhook'])->name('webhooks.test');
+        Route::patch('/profile', [DashboardApiController::class, 'updateProfile'])->name('profile.update');
+        Route::post('/password', [DashboardApiController::class, 'updatePassword'])->name('password.update');
+    });
+
+    /*
+    |----------------------------------------------------------------------
+    | CMS catch-all (must be the last route)
+    |----------------------------------------------------------------------
+    */
+    Route::get('/{path}', [SiteController::class, 'show'])->where('path', '.*')->name('page');
+});

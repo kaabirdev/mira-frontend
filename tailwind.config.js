@@ -1,6 +1,32 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ['./src/**/*.html', './src/js/**/*.js'],
+  content: [
+    './resources/views/**/*.blade.php',
+    './resources/js/**/*.js',
+    './app/**/*.php',
+  ],
+  safelist: [
+    'badge-neutral',
+    'badge-primary',
+    'badge-success',
+    'badge-warning',
+    'badge-danger',
+    'badge-info',
+    'badge-outline',
+    'text-success',
+    'text-warning',
+    'text-danger',
+    'text-info',
+    'text-primary',
+    'bg-success',
+    'bg-warning',
+    'bg-danger',
+    'bg-primary',
+    'bg-onPrimary',
+    'border-success',
+    'border-danger',
+    'ring-primary',
+  ],
   theme: {
     extend: {
       colors: {
