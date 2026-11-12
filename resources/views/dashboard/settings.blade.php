@@ -32,7 +32,7 @@
             </div>
             <form id="profile-form" class="card-body space-y-4" novalidate>
               <div class="flex items-center gap-4">
-                <span class="grid size-14 place-items-center rounded-full bg-ink text-[17px] font-semibold text-canvas">KS</span>
+                <span class="grid size-14 place-items-center rounded-full bg-ink text-[17px] font-semibold text-canvas">{{ $data['user']['initials'] ?? 'U' }}</span>
                 <div>
                   <p class="text-[13px] font-medium text-ink">Profile photo</p>
                   <p class="mt-0.5 text-[11.5px] text-muted">Initials are used until you upload an image.</p>
@@ -42,19 +42,19 @@
               <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label class="label" for="profile-name">Full name</label>
-                  <input class="input" id="profile-name" name="name" type="text" value="Kabir Sharma">
+                  <input class="input" id="profile-name" name="name" type="text" value="{{ $data['user']['name'] ?? '' }}">
                 </div>
                 <div>
                   <label class="label" for="profile-email">Email address</label>
-                  <input class="input" id="profile-email" name="email" type="email" value="kabir@acme.dev">
+                  <input class="input" id="profile-email" name="email" type="email" value="{{ $data['user']['email'] ?? '' }}">
                 </div>
               </div>
               <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label class="label" for="profile-timezone">Timezone</label>
                   <select class="select" id="profile-timezone">
-                    <option>UTC (Coordinated Universal Time)</option>
-                    <option selected>Asia/Kolkata (IST, UTC+5:30)</option>
+                    <option selected>UTC (Coordinated Universal Time)</option>
+                    <option>Asia/Kolkata (IST, UTC+5:30)</option>
                     <option>Europe/London (GMT, UTC+0)</option>
                     <option>America/New_York (EST, UTC-5)</option>
                   </select>
@@ -62,7 +62,7 @@
                 </div>
                 <div>
                   <label class="label" for="profile-role">Role</label>
-                  <input class="input" id="profile-role" type="text" value="Owner" disabled>
+                  <input class="input" id="profile-role" type="text" value="{{ $data['user']['role'] ?? 'Owner' }}" disabled>
                   <p class="hint">Ownership transfer is available from the project menu.</p>
                 </div>
               </div>
@@ -195,7 +195,7 @@
             <div class="card-header">
               <div>
                 <h2 id="notifications-title" class="card-title">Email notifications</h2>
-                <p class="card-sub">Operational alerts sent to kabir@acme.dev</p>
+                <p class="card-sub">Operational alerts sent to {{ $data['user']['email'] ?? 'your account email' }}</p>
               </div>
             </div>
             <div class="card-body divide-y divide-line !py-0">

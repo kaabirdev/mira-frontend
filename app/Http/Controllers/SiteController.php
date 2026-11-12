@@ -55,7 +55,10 @@ class SiteController extends Controller
             ->values();
 
         return response()
-            ->view('site.sitemap', ['pages' => $pages])
+            ->view('site.sitemap', [
+                'pages' => $pages,
+                'base' => $this->canonicalBase(),
+            ])
             ->header('Content-Type', 'application/xml; charset=UTF-8');
     }
 
@@ -75,8 +78,16 @@ class SiteController extends Controller
         }
 
         $lines[] = '';
-        $lines[] = 'Sitemap: '.url('/sitemap.xml');
+        $lines[] = 'Sitemap: '.$this->canonicalBase().'/sitemap.xml';
 
         return response(implode("\n", $lines), 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+    }
+
+    /**
+     * Search engines should always receive public URLs, never the admin host.
+     */
+    protected function canonicalBase(): string
+    {
+        return rtrim((string) config('app.url'), '/');
     }
 }

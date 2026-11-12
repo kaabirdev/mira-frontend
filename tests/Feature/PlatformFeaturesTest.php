@@ -99,12 +99,16 @@ class PlatformFeaturesTest extends TestCase
         $this->get("http://mira.localhost/cron/{$token}?task=unknown")->assertStatus(422);
     }
 
-    public function test_social_buttons_are_gated_by_configuration(): void
+    public function test_social_buttons_are_always_visible_with_friendly_errors(): void
     {
-        $this->get('http://mira.localhost/auth/google/redirect')->assertNotFound();
         $this->get('http://mira.localhost/login')
             ->assertOk()
-            ->assertDontSee('Continue with Google');
+            ->assertSee('Continue with Google')
+            ->assertSee('Continue with GitHub');
+
+        $this->get('http://mira.localhost/auth/google/redirect')
+            ->assertRedirect('http://mira.localhost/login')
+            ->assertSessionHas('social_error');
 
         Settings::set('oauth.google.client_id', 'test-client-id');
         Settings::set('oauth.google.client_secret', 'test-client-secret');
@@ -118,6 +122,59 @@ class PlatformFeaturesTest extends TestCase
         $redirect = $this->get('http://mira.localhost/auth/google/redirect');
         $redirect->assertRedirect();
         $this->assertStringContainsString('accounts.google.com', (string) $redirect->headers->get('Location'));
+    }
+
+    public function test_sitemap_and_robots_answer_on_public_and_admin_hosts(): void
+    {
+        $this->get('http://mira.localhost/sitemap.xml')
+            ->assertOk()
+            ->assertSee('<urlset', false)
+            ->assertSee('http://mira.localhost/docs', false);
+
+        $this->get('http://admin.mira.localhost/sitemap.xml')
+            ->assertOk()
+            ->assertSee('<urlset', false);
+
+        $this->get('http://admin.mira.localhost/robots.txt')
+            ->assertOk()
+            ->assertSee('Sitemap: http://mira.localhost/sitemap.xml');
+    }
+
+    public function test_public_docs_render_editable_cms_content(): void
+    {
+        $this->get('http://mira.localhost/docs')
+            ->assertOk()
+            ->assertSee('id="introduction"', false)
+            ->assertSee('Authentication')
+            ->assertSee('Webhooks');
+    }
+
+    public function test_admin_guide_lists_settings_and_update_instructions(): void
+    {
+        $admin = Admin::query()->firstOrFail();
+        $this->actingAs($admin, 'admin');
+
+        $this->get('http://admin.mira.localhost/docs')
+            ->assertOk()
+            ->assertSee('Admin guide')
+            ->assertSee('Settings reference')
+            ->assertSee('Pushing an update')
+            ->assertSee('Google client ID');
+    }
+
+    public function test_super_admin_can_reset_the_database_and_keep_admin_account(): void
+    {
+        $admin = Admin::query()->firstOrFail();
+        $this->actingAs($admin, 'admin');
+
+        $this->post('http://admin.mira.localhost/backups/reset', ['confirm' => 'RESET'])
+            ->assertRedirect('http://admin.mira.localhost/backups');
+
+        $this->assertDatabaseHas('admins', ['email' => 'admin@mira.local']);
+        $this->assertDatabaseHas('pages', ['key' => 'docs']);
+        $this->assertDatabaseHas('settings', ['key' => 'oauth.google.enabled', 'value' => '0']);
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('projects', 0);
     }
 
     public function test_configuration_export_and_import_merge_by_key(): void

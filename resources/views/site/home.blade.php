@@ -1,18 +1,36 @@
 @extends('layouts.site')
 
+@php
+  $heroTitle = trim((string) mira_setting('marketing.hero_title', 'Push notifications, without the infrastructure.'));
+  $heroLead = $heroTitle;
+  $heroAccent = '';
+
+  if (str_contains($heroTitle, '|')) {
+      [$heroLead, $heroAccent] = array_pad(explode('|', $heroTitle, 2), 2, '');
+  } elseif (str_contains($heroTitle, ',')) {
+      $position = strrpos($heroTitle, ',');
+      $heroLead = substr($heroTitle, 0, $position + 1);
+      $heroAccent = substr($heroTitle, $position + 1);
+  }
+
+  $heroLead = trim((string) $heroLead);
+  $heroAccent = trim((string) $heroAccent);
+  $apiBase = rtrim((string) mira_setting('developers.api_base_url', 'https://api.lazytown.dev/v1'), '/');
+@endphp
+
 @section('content')
 <main id="main">
   <!-- Hero -->
-  <section class="relative overflow-hidden">
+  <section class="relative flex overflow-hidden lg:min-h-[calc(100svh-4rem)] lg:items-center">
     <div class="grid-pattern pointer-events-none absolute inset-x-0 top-0 h-[560px]" aria-hidden="true"></div>
-    <div class="container-page relative grid items-center gap-12 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:py-24">
+    <div class="container-page relative grid w-full items-center gap-12 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:py-20">
       <div class="min-w-0">
         <span class="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-[11.5px] font-medium text-sub shadow-card">
           <span class="dot text-success"></span>{{ mira_setting('marketing.hero_badge', 'Push Notification Infrastructure') }}
           <span class="text-line-strong">/</span>By {{ mira_brand('company', 'LazyTown') }}
         </span>
         <h1 class="mt-5 text-[40px] font-bold leading-[1.02] tracking-[-0.045em] sm:text-[52px] lg:text-[58px]">
-          Push notifications,<br class="hidden sm:block"> without the <span class="text-link">infrastructure.</span>
+          {{ $heroLead }}@if ($heroAccent !== '')<br class="hidden sm:block"> <span class="text-link">{{ $heroAccent }}</span>@endif
         </h1>
         <p class="mt-5 max-w-xl text-[15.5px] leading-relaxed text-sub">
           {{ mira_setting('marketing.hero_subtitle', 'One REST API for Web Push, Android and iOS. Mira handles provider integrations, async queues, retries, quota reservations, delivery logs and signed webhooks — so you can ship the notification, not the plumbing.') }}
@@ -45,8 +63,8 @@
             </div>
             <span class="rounded bg-[#10281b] px-1.5 py-0.5 font-mono text-[10px] text-[#86efac]">201 Created</span>
           </div>
-          <pre class="!p-4 !text-[11.5px]"><code><span class="token-fn">curl</span> https://api.lazytown.dev/v1/notifications \
-  -H <span class="token-str">"Authorization: Bearer mira_sk_live_â€¦"</span> \
+          <pre class="!p-4 !text-[11.5px]"><code><span class="token-fn">curl</span> {{ $apiBase }}/notifications \
+  -H <span class="token-str">"Authorization: Bearer mira_sk_live_&hellip;"</span> \
   -H <span class="token-str">"Content-Type: application/json"</span> \
   -d <span class="token-str">'{
     "title": "New dashboard is live",
@@ -55,7 +73,7 @@
     "target": { "type": "segment", "id": "seg_active_web" }
   }'</span>
 
-<span class="token-com">// 201 Created Â· req_8f31c2</span>
+<span class="token-com">// 201 Created &middot; req_8f31c2</span>
 {
   <span class="token-key">"id"</span>: <span class="token-str">"ntf_01JCH4K9X2"</span>,
   <span class="token-key">"status"</span>: <span class="token-str">"queued"</span>,
@@ -69,7 +87,7 @@
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-2"><p class="text-[11.5px] font-semibold text-ink">Provider accepted</p><span class="font-mono text-[10px] text-muted">836 / 840</span></div>
               <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-sunken"><div class="h-full w-[99.5%] rounded-full bg-success"></div></div>
-              <p class="mt-1.5 text-[10px] text-muted">4 failed Â· retried with backoff</p>
+              <p class="mt-1.5 text-[10px] text-muted">4 failed &middot; retried with backoff</p>
             </div>
           </div>
           <div class="card flex items-center gap-2.5 p-3.5">
@@ -83,14 +101,16 @@
 
   <!-- Platform strip -->
   <section class="border-y border-line bg-surface">
-    <div class="container-page flex flex-wrap items-center gap-x-8 gap-y-3 py-4">
-      <span class="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted">Built on</span>
-      <span class="flex items-center gap-2 text-[12px] font-medium text-sub"><i data-lucide="globe" class="size-4 text-muted"></i>Web Push &middot; VAPID</span>
-      <span class="flex items-center gap-2 text-[12px] font-medium text-sub"><i data-lucide="flame" class="size-4 text-muted"></i>Firebase Cloud Messaging</span>
-      <span class="flex items-center gap-2 text-[12px] font-medium text-sub"><i data-lucide="apple" class="size-4 text-muted"></i>Apple Push Notification service</span>
-      <span class="hidden h-4 w-px bg-line sm:block"></span>
-      <span class="flex items-center gap-2 text-[12px] font-medium text-sub"><i data-lucide="server" class="size-4 text-muted"></i>Laravel &amp; MySQL</span>
-      <span class="ml-auto hidden font-mono text-[10.5px] text-muted md:inline">REST / OpenAPI 3.1</span>
+    <div class="container-page py-4">
+      <div class="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
+        <span class="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted lg:mr-1">Built on</span>
+        <span class="flex items-center gap-2 text-[12px] font-medium text-sub"><i data-lucide="globe" class="size-4 shrink-0 text-muted"></i>Web Push &middot; VAPID</span>
+        <span class="flex items-center gap-2 text-[12px] font-medium text-sub"><i data-lucide="flame" class="size-4 shrink-0 text-muted"></i>Firebase Cloud Messaging</span>
+        <span class="flex items-center gap-2 text-[12px] font-medium text-sub"><i data-lucide="apple" class="size-4 shrink-0 text-muted"></i>Apple Push Notification service</span>
+        <span class="hidden h-4 w-px bg-line lg:block"></span>
+        <span class="flex items-center gap-2 text-[12px] font-medium text-sub"><i data-lucide="server" class="size-4 shrink-0 text-muted"></i>Laravel &amp; MySQL</span>
+        <span class="font-mono text-[10.5px] text-muted sm:col-span-2 lg:col-span-1 lg:ml-auto">REST / OpenAPI 3.1</span>
+      </div>
     </div>
   </section>
 
@@ -224,8 +244,8 @@
         </div>
         <div class="p-4">
           <div id="panel-curl" role="tabpanel" aria-labelledby="tab-curl" x-show="tab === 'curl'">
-            <pre id="dev-code" class="overflow-x-auto text-[11.5px] leading-[1.8]"><code><span class="token-fn">curl</span> -X POST https://api.lazytown.dev/v1/notifications \
-  -H <span class="token-str">"Authorization: Bearer mira_sk_live_â€¦"</span> \
+            <pre id="dev-code" class="overflow-x-auto text-[11.5px] leading-[1.8]"><code><span class="token-fn">curl</span> -X POST {{ $apiBase }}/notifications \
+  -H <span class="token-str">"Authorization: Bearer mira_sk_live_&hellip;"</span> \
   -H <span class="token-str">"Content-Type: application/json"</span> \
   -H <span class="token-str">"Idempotency-Key: launch-2026-11-10"</span> \
   -d <span class="token-str">'{ "title": "Hello", "body": "From Mira", "target": { "type": "all" } }'</span></code></pre>
@@ -233,7 +253,7 @@
           <div id="panel-php" role="tabpanel" aria-labelledby="tab-php" x-show="tab === 'php'" x-cloak>
             <pre id="dev-code-php" class="overflow-x-auto text-[11.5px] leading-[1.8]"><code><span class="token-key">$response</span> = Http::withToken(<span class="token-key">config</span>(<span class="token-str">'services.mira.secret'</span>))
     -&gt;withHeaders([<span class="token-str">'Idempotency-Key'</span> =&gt; <span class="token-str">'launch-2026-11-10'</span>])
-    -&gt;post(<span class="token-str">'https://api.lazytown.dev/v1/notifications'</span>, [
+    -&gt;post(<span class="token-str">'{{ $apiBase }}/notifications'</span>, [
         <span class="token-str">'title'</span> =&gt; <span class="token-str">'Hello'</span>,
         <span class="token-str">'body'</span>  =&gt; <span class="token-str">'From Mira'</span>,
         <span class="token-str">'target'</span> =&gt; [<span class="token-str">'type'</span> =&gt; <span class="token-str">'all'</span>],
@@ -242,7 +262,7 @@
 <span class="token-fn">return</span> <span class="token-key">$response</span>-&gt;json(<span class="token-str">'id'</span>);</code></pre>
           </div>
           <div id="panel-js" role="tabpanel" aria-labelledby="tab-js" x-show="tab === 'js'" x-cloak>
-            <pre id="dev-code-js" class="overflow-x-auto text-[11.5px] leading-[1.8]"><code><span class="token-fn">const</span> res = <span class="token-fn">await</span> fetch(<span class="token-str">'https://api.lazytown.dev/v1/notifications'</span>, {
+            <pre id="dev-code-js" class="overflow-x-auto text-[11.5px] leading-[1.8]"><code><span class="token-fn">const</span> res = <span class="token-fn">await</span> fetch(<span class="token-str">'{{ $apiBase }}/notifications'</span>, {
   method: <span class="token-str">'POST'</span>,
   headers: {
     <span class="token-str">'Authorization'</span>: <span class="token-str">`Bearer ${process.env.MIRA_SECRET}`</span>,
@@ -258,7 +278,7 @@
 <span class="token-fn">if</span> (!res.ok) <span class="token-fn">throw new</span> Error(<span class="token-fn">await</span> res.text());</code></pre>
           </div>
           <div class="mt-3 flex items-center gap-1.5 border-t border-line pt-3 text-[10.5px] text-muted">
-            <i data-lucide="lock" class="size-3"></i><span>Secret keys stay server-side. Browser clients only use <code class="inline-code">mira_pk_â€¦</code>.</span>
+            <i data-lucide="lock" class="size-3"></i><span>Secret keys stay server-side. Browser clients only use <code class="inline-code">mira_pk_&hellip;</code>.</span>
           </div>
         </div>
       </div>

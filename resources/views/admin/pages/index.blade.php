@@ -13,7 +13,7 @@
     <form method="GET" action="{{ route('admin.pages.index') }}" class="flex flex-col gap-2 border-b border-line p-4 sm:flex-row sm:items-center sm:px-5">
       <div class="relative flex-1">
         <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"></i>
-        <input type="search" name="q" value="{{ request('q') }}" class="input pl-9" placeholder="Search by name, handle or keyâ€¦" aria-label="Search pages">
+        <input type="search" name="q" value="{{ request('q') }}" class="input pl-9" placeholder="Search by name, handle or key&hellip;" aria-label="Search pages">
       </div>
       <select name="status" class="select sm:w-44" aria-label="Filter by status">
         <option value="">All statuses</option>

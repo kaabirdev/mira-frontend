@@ -15,6 +15,7 @@
           ['route' => 'admin.backups.index', 'match' => 'admin.backups.*', 'label' => 'Backups', 'icon' => 'database'],
           ['route' => 'admin.system.index', 'match' => 'admin.system.*', 'label' => 'Cron & tasks', 'icon' => 'timer'],
           ['route' => 'admin.settings.index', 'match' => 'admin.settings.*', 'label' => 'Settings', 'icon' => 'settings'],
+          ['route' => 'admin.docs.index', 'match' => 'admin.docs.*', 'label' => 'Admin guide', 'icon' => 'book-open-text'],
       ],
       'Security' => array_values(array_filter([
           $isSuper ? ['route' => 'admin.admins.index', 'match' => 'admin.admins.*', 'label' => 'Administrators', 'icon' => 'shield-check'] : null,

@@ -23,7 +23,7 @@
           <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-link"><i data-lucide="key-round" class="size-4"></i></span>
           <div>
             <p class="text-[12.5px] font-semibold text-ink">Secret keys stay server-side</p>
-            <p class="mt-1 text-[11.5px] leading-relaxed text-sub">Used as <code class="inline-code">Authorization: Bearer mira_sk_live_â€¦</code>. They are hashed with HMAC-SHA256 and a server-side pepper &mdash; never stored as plaintext.</p>
+            <p class="mt-1 text-[11.5px] leading-relaxed text-sub">Used as <code class="inline-code">Authorization: Bearer mira_sk_live_&hellip;</code>. They are hashed with HMAC-SHA256 and a server-side pepper &mdash; never stored as plaintext.</p>
           </div>
         </div>
         <div class="flex items-start gap-3 rounded-xl border border-line bg-surface p-4 shadow-card">
@@ -78,12 +78,12 @@
             <div class="code-block">
               <pre><code id="auth-code"><span class="token-com"># List subscribers</span>
 <span class="token-fn">curl</span> https://api.lazytown.dev/v1/subscribers \
-  -H <span class="token-str">"Authorization: Bearer mira_sk_live_â€¦f9a2"</span> \
+  -H <span class="token-str">"Authorization: Bearer mira_sk_live_&hellip;f9a2"</span> \
   -H <span class="token-str">"Accept: application/json"</span>
 
 <span class="token-com"># 200 OK</span>
 {
-  <span class="token-key">"data"</span>: [ { <span class="token-key">"id"</span>: <span class="token-str">"sub_01J46A07"</span>, <span class="token-key">"platform"</span>: <span class="token-str">"web"</span>, â€¦ } ],
+  <span class="token-key">"data"</span>: [ { <span class="token-key">"id"</span>: <span class="token-str">"sub_01J46A07"</span>, <span class="token-key">"platform"</span>: <span class="token-str">"web"</span>, &hellip; } ],
   <span class="token-key">"meta"</span>: { <span class="token-key">"next_cursor"</span>: <span class="token-key">null</span>, <span class="token-key">"request_id"</span>: <span class="token-str">"req_8f31c2"</span> }
 }</code></pre>
             </div>

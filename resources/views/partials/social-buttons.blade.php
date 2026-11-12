@@ -1,4 +1,4 @@
-@php($socialProviders = \App\Support\SocialProviders::enabled())
+@php($socialProviders = \App\Support\SocialProviders::all())
 
 @if (! empty($socialProviders))
   <div class="mt-6">

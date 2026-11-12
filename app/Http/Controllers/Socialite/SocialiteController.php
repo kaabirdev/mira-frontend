@@ -8,6 +8,7 @@ use App\Models\SocialAccount;
 use App\Models\User;
 use App\Support\MailTemplates;
 use App\Support\SocialProviders;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -19,7 +20,9 @@ class SocialiteController extends Controller
 {
     public function redirect(string $provider)
     {
-        $this->ensureProvider($provider);
+        if ($response = $this->ensureProvider($provider)) {
+            return $response;
+        }
 
         return Socialite::driver($provider)
             ->scopes($provider === 'github' ? ['user:email'] : ['openid', 'profile', 'email'])
@@ -28,7 +31,9 @@ class SocialiteController extends Controller
 
     public function callback(Request $request, string $provider)
     {
-        $this->ensureProvider($provider);
+        if ($response = $this->ensureProvider($provider)) {
+            return $response;
+        }
 
         if ($request->filled('error')) {
             return redirect()->route('login')->with('social_error', 'Sign-in was cancelled.');
@@ -107,9 +112,32 @@ class SocialiteController extends Controller
             ->with('status', $isNew ? 'Account created with '.SocialProviders::PROVIDERS[$provider]['label'].'.' : 'Signed in with '.SocialProviders::PROVIDERS[$provider]['label'].'.');
     }
 
-    protected function ensureProvider(string $provider): void
+    /**
+     * Validate that a provider exists and is usable. Returns a redirect with a
+     * friendly message when it is not configured or has been switched off.
+     */
+    protected function ensureProvider(string $provider): ?RedirectResponse
     {
         abort_unless(array_key_exists($provider, SocialProviders::PROVIDERS), 404);
-        abort_unless(SocialProviders::apply($provider) && SocialProviders::isEnabled($provider), 404);
+
+        $label = SocialProviders::PROVIDERS[$provider]['label'];
+
+        if (! SocialProviders::isConfigured($provider)) {
+            return redirect()->route('login')->with(
+                'social_error',
+                $label.' sign-in is not configured yet. Ask an administrator to add the OAuth client ID and secret in Admin → Settings → OAuth.'
+            );
+        }
+
+        if (! filter_var(mira_setting("oauth.{$provider}.enabled", false), FILTER_VALIDATE_BOOL)) {
+            return redirect()->route('login')->with(
+                'social_error',
+                $label.' sign-in is currently disabled. You can still use your email and password.'
+            );
+        }
+
+        SocialProviders::apply($provider);
+
+        return null;
     }
 }

@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Models\SocialAccount;
 use App\Support\AuditLogger;
 use App\Support\BackupService;
+use App\Support\DatabaseReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -121,6 +122,41 @@ class BackupController extends Controller
         return response()->streamDownload(function () use ($export) {
             echo $export['contents'];
         }, $export['filename'], ['Content-Type' => $export['mime']]);
+    }
+
+    /**
+     * Reset all application data and reseed a clean site. Administrator
+     * accounts and the current session are preserved.
+     */
+    public function reset(Request $request)
+    {
+        $request->validate([
+            'confirm' => ['required', 'string', 'in:RESET'],
+        ], [
+            'confirm.in' => 'Type RESET in capitals to confirm the database reset.',
+        ]);
+
+        try {
+            $summary = DatabaseReset::run();
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->withErrors(['reset' => 'The database could not be reset: '.$e->getMessage()]);
+        }
+
+        AuditLogger::log('database.reset', 'Reset the database to a clean install', null, [
+            'tables' => count($summary['tables']),
+            'pages' => $summary['pages'],
+            'settings' => $summary['settings'],
+        ]);
+
+        return redirect()->route('admin.backups.index')
+            ->with('status', sprintf(
+                'Database reset complete. %d data tables cleared and the site was rebuilt with %d pages and %d settings. Administrator accounts were preserved.',
+                count($summary['tables']),
+                $summary['pages'],
+                $summary['settings']
+            ));
     }
 
     public function downloadStored(string $file)

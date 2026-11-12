@@ -98,10 +98,12 @@ Password: Admin!Mira2026
 Immediately:
 - change the admin password,
 - change site name, support email and SEO defaults under Settings,
-- configure OAuth (Google/GitHub) under Settings -> OAuth if you want social sign-in,
+- configure OAuth (Google/GitHub) under Settings -> OAuth if you want social sign-in
+  (buttons are always visible; unconfigured providers show a friendly notice),
 - configure MAIL_* in .env and send a test from Email templates,
 - add a cron job (see below),
-- if you imported the demo database, remove the demo customer.
+- if you imported the demo database, remove the demo customer,
+- open Admin -> Admin guide for a reference of every setting and the update checklist.
 
 STEP 8 - CRON (OPTIONAL BUT RECOMMENDED)
 ----------------------------------------
@@ -125,8 +127,11 @@ Admin -> Backups:
 - Import config: merges by key; never deletes.
 - Download database: SQLite file or MySQL/MariaDB SQL dump.
 - Store a snapshot: kept in storage/app/backups and pruned by retention.
+- Reset database (super admin): clears data but keeps administrators and sessions,
+  then rebuilds the default pages, settings, menus and email templates.
 
-Treat both as secrets: they contain OAuth secrets and password/API-key hashes.
+Treat both downloads as secrets: they contain OAuth secrets and password/API-key hashes.
+To ship an update, follow Admin -> Admin guide -> Pushing an update.
 
 TROUBLESHOOTING
 ---------------

@@ -86,8 +86,8 @@
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div class="stat-card"><p class="stat-label"><i data-lucide="gauge" class="size-3.5"></i>Today</p><p class="stat-value">812</p><p class="stat-meta">81% of 1,000 units</p></div>
-        <div class="stat-card"><p class="stat-label"><i data-lucide="send" class="size-3.5"></i>Delivered Â· 30d</p><p class="stat-value">19,842</p><p class="stat-meta">across 128 notifications</p></div>
-        <div class="stat-card"><p class="stat-label"><i data-lucide="circle-x" class="size-3.5"></i>Failed Â· 30d</p><p class="stat-value">274</p><p class="stat-meta">1.36% of attempts</p></div>
+        <div class="stat-card"><p class="stat-label"><i data-lucide="send" class="size-3.5"></i>Delivered &middot; 30d</p><p class="stat-value">19,842</p><p class="stat-meta">across 128 notifications</p></div>
+        <div class="stat-card"><p class="stat-label"><i data-lucide="circle-x" class="size-3.5"></i>Failed &middot; 30d</p><p class="stat-value">274</p><p class="stat-meta">1.36% of attempts</p></div>
         <div class="stat-card"><p class="stat-label"><i data-lucide="activity" class="size-3.5"></i>Avg daily units</p><p class="stat-value">670</p><p class="stat-meta">67% of daily allowance</p></div>
       </div>
 

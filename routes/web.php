@@ -22,6 +22,14 @@ use Illuminate\Support\Facades\Route;
 */
 $adminHost = (string) config('mira.admin_host');
 
+/*
+ * Search engine files must answer on every host, including the admin host.
+ * They are registered before the host-scoped groups so the admin catch-all
+ * cannot swallow them.
+ */
+Route::get('/sitemap.xml', [SiteController::class, 'sitemap'])->name('sitemap');
+Route::get('/robots.txt', [SiteController::class, 'robots'])->name('robots');
+
 Route::domain($adminHost)
     ->middleware(['admin.host', 'admin.ip'])
     ->name('admin.')
@@ -85,6 +93,8 @@ Route::domain($adminHost)
             Route::post('/system/run/{task}', [Admin\SystemController::class, 'run'])->name('system.run');
             Route::post('/system/token', [Admin\SystemController::class, 'rotateToken'])->name('system.token');
 
+            Route::get('/docs', [Admin\DocsController::class, 'index'])->name('docs.index');
+
             Route::middleware('admin.super')->group(function () {
                 Route::get('/admins', [Admin\AdminUserController::class, 'index'])->name('admins.index');
                 Route::get('/admins/create', [Admin\AdminUserController::class, 'create'])->name('admins.create');
@@ -92,6 +102,8 @@ Route::domain($adminHost)
                 Route::get('/admins/{admin}/edit', [Admin\AdminUserController::class, 'edit'])->name('admins.edit');
                 Route::put('/admins/{admin}', [Admin\AdminUserController::class, 'update'])->name('admins.update');
                 Route::delete('/admins/{admin}', [Admin\AdminUserController::class, 'destroy'])->name('admins.destroy');
+
+                Route::post('/backups/reset', [Admin\BackupController::class, 'reset'])->name('backups.reset');
             });
 
             Route::get('/audit', [Admin\AuditController::class, 'index'])->name('audit.index');
@@ -116,8 +128,6 @@ Route::middleware('public.host')->group(function () {
     |----------------------------------------------------------------------
     */
     Route::get('/', [SiteController::class, 'show'])->name('home');
-    Route::get('/sitemap.xml', [SiteController::class, 'sitemap'])->name('sitemap');
-    Route::get('/robots.txt', [SiteController::class, 'robots'])->name('robots');
 
     /*
     |----------------------------------------------------------------------

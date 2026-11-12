@@ -99,8 +99,9 @@ https://example.com/auth/github/callback
 ```
 
 For local development use `http://mira.localhost/auth/google/callback` and the equivalent
-GitHub URL. Buttons only render when a provider is enabled and both credentials exist; the
-redirect routes return 404 otherwise.
+GitHub URL. Both buttons always render on login and register. A provider only completes the
+handshake when it is enabled and both credentials exist; otherwise the click returns to the
+login page with a friendly notice instead of a 404.
 
 ### MySQL instead of SQLite
 

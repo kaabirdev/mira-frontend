@@ -142,4 +142,39 @@
     <i data-lucide="shield-alert" class="mt-0.5 size-4 shrink-0 text-warning"></i>
     <p><span class="font-semibold text-ink">Treat both files as secrets.</span> The configuration file can include OAuth client secrets and the database contains password hashes, API key hashes and customer data. Store them encrypted and delete downloads when finished.</p>
   </div>
+
+  @if (auth('admin')->user()?->isSuperAdmin())
+    <section class="card border-danger/40">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title text-danger">Reset database</h2>
+          <p class="card-sub">Return the site to a clean install without deleting administrator accounts.</p>
+        </div>
+        <span class="badge badge-danger">Danger zone</span>
+      </div>
+      <div class="card-body space-y-4">
+        <div class="rounded-lg border border-danger/30 bg-danger-soft px-3.5 py-3 text-[12px] leading-relaxed text-sub">
+          <p class="flex items-start gap-2"><i data-lucide="triangle-alert" class="mt-0.5 size-4 shrink-0 text-danger"></i><span><span class="font-semibold text-ink">This cannot be undone.</span> Customer accounts, projects, subscribers, notifications, deliveries, API keys, webhooks, audit history, OAuth credentials, custom settings, pages and uploads are removed. The site is then reseeded with the default pages, settings and email templates. Administrator accounts and your current session are kept.</span></p>
+        </div>
+
+        <ol class="list-decimal space-y-1 pl-5 text-[12px] leading-relaxed text-sub">
+          <li>Download the database and configuration from the sections above.</li>
+          <li>Type <span class="font-mono font-semibold text-ink">RESET</span> below and confirm.</li>
+          <li>Sign in again if your browser session was previously using a customer account.</li>
+        </ol>
+
+        <form method="POST" action="{{ route('admin.backups.reset') }}" class="space-y-3" data-confirm="Reset the entire database and rebuild a clean site? Administrator accounts are preserved, all other data is permanently deleted.">
+          @csrf
+          <div class="max-w-xs">
+            <label class="label" for="reset-confirm">Confirmation</label>
+            <input id="reset-confirm" name="confirm" type="text" class="input font-mono" placeholder="RESET" autocomplete="off" required pattern="RESET" aria-describedby="reset-hint">
+            <p class="hint" id="reset-hint">Type RESET in capitals.</p>
+            @error('confirm')<p class="error-text mt-1.5">{{ $message }}</p>@enderror
+            @error('reset')<p class="error-text mt-1.5">{{ $message }}</p>@enderror
+          </div>
+          <button type="submit" class="btn btn-danger btn-sm"><i data-lucide="database-zap" class="size-3.5"></i>Reset database and reseed</button>
+        </form>
+      </div>
+    </section>
+  @endif
 @endsection

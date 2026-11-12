@@ -1,0 +1,379 @@
+@extends('layouts.admin', ['adminTitle' => 'Admin guide'])
+
+@php
+  $groupNotes = [
+      'general' => 'Site identity, locale and timezone. These values appear in titles, structured data and the footer.',
+      'seo' => 'Defaults for titles, descriptions, social cards, verification codes and the generated robots.txt file. Per-page overrides live under Pages.',
+      'marketing' => 'Home page hero copy, calls to action and the optional announcement bar.',
+      'developers' => 'API base URL and developer-facing labels used by the public documentation and home page code samples.',
+      'integrations' => 'Optional analytics identifiers. Leave a field empty to load nothing for that provider.',
+      'social' => 'Public profile URLs used in structured data and the site footer.',
+      'email' => 'Sender identity for transactional email. The transport itself is configured with MAIL_* in .env.',
+      'oauth' => 'Google and GitHub sign-in credentials. Buttons are always visible; unconfigured providers return a friendly notice instead of a broken redirect.',
+      'cron' => 'Token used by the shared-hosting web cron endpoint. Rotate it if it leaks.',
+      'backup' => 'Retention for database snapshots stored in storage/app/backups.',
+      'maintenance' => 'Retention windows applied by the daily maintenance task.',
+      'security' => 'Read-only guidance. IP allowlisting is enforced from environment configuration before authentication.',
+  ];
+
+  $formatValue = function ($setting) {
+      if ($setting->type === 'secret') {
+          return $setting->value ? 'Stored' : 'Not set';
+      }
+
+      if ($setting->type === 'boolean') {
+          return filter_var($setting->value, FILTER_VALIDATE_BOOL) ? 'Enabled' : 'Disabled';
+      }
+
+      $value = trim((string) $setting->value);
+
+      return $value === '' ? '—' : \Illuminate\Support\Str::limit($value, 90);
+  };
+@endphp
+
+@section('content')
+  <div class="page-header">
+    <div>
+      <h1 class="text-[24px] font-semibold leading-tight tracking-[-0.03em]">Admin guide</h1>
+      <p class="mt-1.5 max-w-3xl text-[13.5px] text-muted">A complete reference for every setting, the OAuth, backup and reset workflows, and the deployment steps for shipping an update.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="{{ route('admin.settings.index') }}" class="btn btn-secondary btn-sm"><i data-lucide="settings-2" class="size-3.5"></i>Open settings</a>
+      <a href="{{ route('admin.backups.index') }}" class="btn btn-secondary btn-sm"><i data-lucide="database" class="size-3.5"></i>Backups</a>
+    </div>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="stat-card">
+      <p class="stat-label">Public site</p>
+      <p class="mt-2 break-all font-mono text-[12px] text-ink">{{ $publicUrl }}</p>
+    </div>
+    <div class="stat-card">
+      <p class="stat-label">Admin host</p>
+      <p class="mt-2 break-all font-mono text-[12px] text-ink">{{ $adminHost }}</p>
+    </div>
+    <div class="stat-card">
+      <p class="stat-label">Runtime</p>
+      <p class="mt-2 text-[13px] text-ink">PHP {{ $phpVersion }}</p>
+      <p class="mt-0.5 text-[11px] text-muted">Laravel {{ $laravelVersion }} · {{ $driver }}</p>
+    </div>
+    <div class="stat-card">
+      <p class="stat-label">API base URL</p>
+      <p class="mt-2 break-all font-mono text-[12px] text-ink">{{ $apiBase }}</p>
+    </div>
+  </div>
+
+  <div class="grid gap-5 xl:grid-cols-[220px_minmax(0,1fr)]">
+    <aside class="hidden xl:block">
+      <div class="card sticky top-24 p-3">
+        <p class="px-2 text-[10px] font-semibold uppercase tracking-[0.11em] text-muted">On this page</p>
+        <nav class="mt-2 space-y-0.5" aria-label="Admin guide sections">
+          <a class="sidebar-link !py-1.5 !text-[12px]" href="#overview">How the admin works</a>
+          <a class="sidebar-link !py-1.5 !text-[12px]" href="#settings">Settings reference</a>
+          <a class="sidebar-link !py-1.5 !text-[12px]" href="#oauth">Google &amp; GitHub login</a>
+          <a class="sidebar-link !py-1.5 !text-[12px]" href="#backups">Backups &amp; database reset</a>
+          <a class="sidebar-link !py-1.5 !text-[12px]" href="#cron">Cron &amp; maintenance</a>
+          <a class="sidebar-link !py-1.5 !text-[12px]" href="#updates">Pushing an update</a>
+          <a class="sidebar-link !py-1.5 !text-[12px]" href="#troubleshooting">Troubleshooting</a>
+        </nav>
+      </div>
+    </aside>
+
+    <div class="min-w-0 space-y-5">
+      <section id="overview" class="card scroll-mt-24">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">How the admin works</h2>
+            <p class="card-sub">The CMS is isolated from the public site and the customer dashboard.</p>
+          </div>
+        </div>
+        <div class="card-body space-y-4 text-[13px] leading-relaxed text-sub">
+          <p>The admin panel only answers on <code class="inline-code">{{ $adminHost }}</code>. Requests to admin routes on any other host return 404, and public routes on the admin host return 404. Both hosts share one document root.</p>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
+              <p class="font-medium text-ink">Content</p>
+              <p class="mt-1 text-[12px]">Pages, navigation, redirects, SEO audit and the audit log.</p>
+            </div>
+            <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
+              <p class="font-medium text-ink">Platform</p>
+              <p class="mt-1 text-[12px]">Projects, email templates, backups, cron and every runtime setting.</p>
+            </div>
+            <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
+              <p class="font-medium text-ink">Security</p>
+              <p class="mt-1 text-[12px]">Administrators and the audit log. Only super administrators can manage admins or reset the database.</p>
+            </div>
+            <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
+              <p class="font-medium text-ink">Access</p>
+              <p class="mt-1 text-[12px]">Separate guard, idle timeout and optional IP allowlist configured with <code class="inline-code">ADMIN_ALLOWED_IPS</code>.</p>
+            </div>
+          </div>
+          <div class="rounded-lg border border-info/30 bg-info-soft px-3.5 py-3">
+            <p class="flex items-start gap-2 text-[12px] leading-relaxed"><i data-lucide="info" class="mt-0.5 size-3.5 shrink-0 text-info"></i><span><span class="font-semibold text-ink">Change the seeded password immediately.</span> The install database ships with a known administrator password. Update it under Administrators before exposing the site.</span></p>
+          </div>
+        </div>
+      </section>
+
+      <section id="settings" class="scroll-mt-24 space-y-4">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Settings reference</h2>
+              <p class="card-sub">Every key currently stored in the settings table, grouped exactly as it appears in the editor.</p>
+            </div>
+            <span class="badge badge-neutral">{{ $groups->flatten()->count() }} keys</span>
+          </div>
+          <div class="card-body">
+            <p class="text-[12.5px] leading-relaxed text-sub">Settings are cached for five minutes and flushed on save. Secret values are write-only: leave the field blank to keep the stored value. Use <span class="font-mono text-[11px]">Add a custom setting</span> for application-specific flags.</p>
+          </div>
+        </div>
+
+        @foreach ($groups as $group => $settings)
+          <div class="card scroll-mt-24" id="group-{{ $group }}">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">{{ ucfirst($group) }}</h2>
+                <p class="card-sub">{{ $groupNotes[$group] ?? 'Custom settings created for this installation.' }}</p>
+              </div>
+              <a href="{{ route('admin.settings.index', ['group' => $group]) }}" class="btn btn-secondary btn-sm"><i data-lucide="pencil" class="size-3.5"></i>Edit</a>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Setting</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Current value</th>
+                    <th scope="col">Guidance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @foreach ($settings as $setting)
+                    <tr>
+                      <td>
+                        <p class="text-[12.5px] font-medium text-ink">{{ $setting->label }}</p>
+                        <p class="mt-0.5 font-mono text-[10.5px] text-muted">{{ $setting->key }}</p>
+                      </td>
+                      <td><span class="badge badge-outline font-mono">{{ $setting->type }}</span></td>
+                      <td class="max-w-[180px] break-words font-mono text-[11px] text-sub">{{ $formatValue($setting) }}</td>
+                      <td class="max-w-sm text-[11.5px] leading-relaxed text-muted">{{ $setting->description ?: '—' }}</td>
+                    </tr>
+                  @endforeach
+                </tbody>
+              </table>
+            </div>
+          </div>
+        @endforeach
+      </section>
+
+      <section id="oauth" class="card scroll-mt-24">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Google &amp; GitHub sign-in</h2>
+            <p class="card-sub">Credentials are managed from Settings → OAuth and take effect immediately.</p>
+          </div>
+          <span class="badge badge-neutral">OAuth</span>
+        </div>
+        <div class="card-body space-y-5 text-[13px] leading-relaxed text-sub">
+          <div class="grid gap-4 lg:grid-cols-2">
+            <div class="rounded-lg border border-line p-4">
+              <p class="font-semibold text-ink">Google</p>
+              <ol class="mt-2 list-decimal space-y-1.5 pl-5 text-[12px]">
+                <li>Create an OAuth 2.0 Client ID (Web application) in Google Cloud Console.</li>
+                <li>Add the authorized redirect URI below.</li>
+                <li>Paste the client ID and secret into Settings → OAuth.</li>
+                <li>Enable “Google sign-in” and save the group.</li>
+              </ol>
+              <p class="mt-3 text-[10px] font-semibold uppercase tracking-wider text-muted">Redirect URI</p>
+              <p class="mt-1 break-all rounded-md bg-sunken/60 px-2 py-1.5 font-mono text-[10.5px] text-ink">{{ $publicUrl }}/auth/google/callback</p>
+            </div>
+            <div class="rounded-lg border border-line p-4">
+              <p class="font-semibold text-ink">GitHub</p>
+              <ol class="mt-2 list-decimal space-y-1.5 pl-5 text-[12px]">
+                <li>Create an OAuth App under GitHub → Settings → Developer settings.</li>
+                <li>Set the authorization callback URL below.</li>
+                <li>Paste the client ID and secret into Settings → OAuth.</li>
+                <li>Enable “GitHub sign-in” and save the group.</li>
+              </ol>
+              <p class="mt-3 text-[10px] font-semibold uppercase tracking-wider text-muted">Callback URL</p>
+              <p class="mt-1 break-all rounded-md bg-sunken/60 px-2 py-1.5 font-mono text-[10.5px] text-ink">{{ $publicUrl }}/auth/github/callback</p>
+            </div>
+          </div>
+          <div class="rounded-lg border border-line bg-sunken/40 px-3.5 py-3 text-[12px]">
+            <p><span class="font-medium text-ink">How the buttons behave.</span> “Continue with Google” and “Continue with GitHub” always appear on login and register. If a provider has no credentials or is disabled, clicking it returns a notice on the login page instead of a broken redirect or a 404.</p>
+            <p class="mt-2"><span class="font-medium text-ink">Environment fallback.</span> <code class="inline-code">GOOGLE_CLIENT_ID</code>, <code class="inline-code">GOOGLE_CLIENT_SECRET</code>, <code class="inline-code">GITHUB_CLIENT_ID</code> and <code class="inline-code">GITHUB_CLIENT_SECRET</code> are used only when the matching database values are empty. Values saved in the admin panel always win.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="backups" class="card scroll-mt-24">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Backups &amp; database reset</h2>
+            <p class="card-sub">Export before any destructive change. Reset is available to super administrators only.</p>
+          </div>
+        </div>
+        <div class="card-body space-y-4 text-[13px] leading-relaxed text-sub">
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
+              <p class="font-medium text-ink">Configuration JSON</p>
+              <p class="mt-1 text-[12px]">Settings, pages, menus, redirects and email templates. Download it, then import it on another install. Import merges by key and never deletes.</p>
+            </div>
+            <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
+              <p class="font-medium text-ink">Database snapshot</p>
+              <p class="mt-1 text-[12px]">SQLite downloads the live file. MySQL/MariaDB downloads a portable SQL dump. Stored snapshots are pruned by the backup task.</p>
+            </div>
+          </div>
+
+          <div class="rounded-lg border border-danger/30 bg-danger-soft px-3.5 py-3 text-[12px]">
+            <p class="flex items-start gap-2"><i data-lucide="triangle-alert" class="mt-0.5 size-4 shrink-0 text-danger"></i><span><span class="font-semibold text-ink">Reset database.</span> Clears every table except <code class="inline-code">migrations</code>, <code class="inline-code">admins</code> and <code class="inline-code">sessions</code>, then reseeds the default pages, settings, menus and email templates. Customer accounts, projects, subscribers, notifications, deliveries, keys, webhooks, audit history and OAuth credentials are permanently removed. Administrator accounts and the current session survive.</span></p>
+            <p class="mt-2 text-[11.5px]">Use it when handing over a demo, recovering from stale seed data, or starting a fresh production install. Always download a backup first.</p>
+          </div>
+
+          <div>
+            <p class="font-medium text-ink">What survives a reset</p>
+            <ul class="mt-1.5 list-disc space-y-1 pl-5 text-[12px]">
+              <li>The database schema and migration history.</li>
+              <li>All administrator accounts, their passwords and roles.</li>
+              <li>The current browser session, so you stay signed in.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="cron" class="card scroll-mt-24">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Cron &amp; maintenance</h2>
+            <p class="card-sub">Run scheduled work from a VPS crontab or a token-protected URL on shared hosting.</p>
+          </div>
+          <a href="{{ route('admin.system.index') }}" class="btn btn-secondary btn-sm"><i data-lucide="timer" class="size-3.5"></i>Open tasks</a>
+        </div>
+        <div class="card-body space-y-4 text-[13px] leading-relaxed text-sub">
+          <div class="grid gap-4 lg:grid-cols-2">
+            <div>
+              <p class="font-medium text-ink">VPS / terminal</p>
+              <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>* * * * * cd /path/to/mira && php artisan schedule:run &gt;&gt; /dev/null 2&gt;&amp;1</code></pre>
+              <p class="mt-2 text-[11.5px]">The scheduler registers maintenance, backup and cache rebuild tasks defined in <code class="inline-code">routes/console.php</code>.</p>
+            </div>
+            <div>
+              <p class="font-medium text-ink">Shared hosting</p>
+              <p class="mt-2 text-[12px]">Call the web cron URL every five minutes from cPanel or your panel’s URL scheduler. The token is stored under Settings → Cron and can be rotated from Cron &amp; tasks.</p>
+              <p class="mt-2 break-all rounded-md bg-sunken/60 px-2 py-1.5 font-mono text-[10.5px] text-ink">{{ $publicUrl }}/cron/&lt;token&gt;?task=all</p>
+            </div>
+          </div>
+          <p class="text-[12px]">Every run is recorded with its task, result, duration and trigger source under Cron &amp; tasks. A failed run never blocks later runs.</p>
+        </div>
+      </section>
+
+      <section id="updates" class="card scroll-mt-24">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Pushing an update</h2>
+            <p class="card-sub">The release checklist for a Git-based or shared-hosting deployment.</p>
+          </div>
+          <span class="badge badge-primary">Developers</span>
+        </div>
+        <div class="card-body space-y-5 text-[13px] leading-relaxed text-sub">
+          <div class="rounded-lg border border-warning/30 bg-warning-soft px-3.5 py-3 text-[12px]">
+            <p class="flex items-start gap-2"><i data-lucide="shield-alert" class="mt-0.5 size-4 shrink-0 text-warning"></i><span><span class="font-semibold text-ink">Before you start.</span> Download the database and configuration from Backups. Deploy the release on staging first when possible, and never commit <code class="inline-code">.env</code>, <code class="inline-code">vendor/</code>, <code class="inline-code">node_modules/</code> or <code class="inline-code">storage/</code>.</span></p>
+          </div>
+
+          <div>
+            <p class="font-semibold text-ink">1. Put the site in maintenance mode</p>
+            <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>php artisan down --retry=60</code></pre>
+          </div>
+
+          <div>
+            <p class="font-semibold text-ink">2. Pull the release</p>
+            <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>git fetch --all
+git checkout main
+git pull --ff-only</code></pre>
+            <p class="mt-2 text-[12px]">For an FTP-only host, upload the changed files but keep the production <code class="inline-code">.env</code>, <code class="inline-code">storage/</code> and database files untouched.</p>
+          </div>
+
+          <div>
+            <p class="font-semibold text-ink">3. Install PHP dependencies</p>
+            <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>composer install --no-dev --optimize-autoloader</code></pre>
+          </div>
+
+          <div>
+            <p class="font-semibold text-ink">4. Run migrations</p>
+            <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>php artisan migrate --force</code></pre>
+            <p class="mt-2 text-[12px]">Never run <code class="inline-code">migrate:fresh</code> on a live install: it drops every table. If a release changes seeded content, run the installer seeder only when you intend to merge defaults: <code class="inline-code">php artisan db:seed --class=InstallSeeder --force</code>.</p>
+          </div>
+
+          <div>
+            <p class="font-semibold text-ink">5. Build front-end assets</p>
+            <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>npm ci
+npm run build</code></pre>
+            <p class="mt-2 text-[12px]">If the server has no Node.js, build locally and upload the generated <code class="inline-code">public/assets/css/app.css</code> and <code class="inline-code">public/assets/js/</code>.</p>
+          </div>
+
+          <div>
+            <p class="font-semibold text-ink">6. Refresh caches and restart workers</p>
+            <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>php artisan optimize:clear
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+php artisan queue:restart</code></pre>
+            <p class="mt-2 text-[12px]">Run <code class="inline-code">php artisan mira:run-task all</code> once to rebuild caches and verify the scheduled tasks.</p>
+          </div>
+
+          <div>
+            <p class="font-semibold text-ink">7. Verify and go live</p>
+            <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>php artisan up</code></pre>
+            <ul class="mt-2 list-disc space-y-1 pl-5 text-[12px]">
+              <li>Open <code class="inline-code">{{ $publicUrl }}/</code>, <code class="inline-code">{{ $publicUrl }}/docs</code>, <code class="inline-code">{{ $publicUrl }}/sitemap.xml</code> and <code class="inline-code">{{ $publicUrl }}/robots.txt</code>.</li>
+              <li>Sign in on <code class="inline-code">{{ $adminHost }}</code> and check Backups, Cron &amp; tasks and the audit log.</li>
+              <li>Send a test email from Email templates and a test webhook from the dashboard.</li>
+              <li>Confirm OAuth still works if Google or GitHub sign-in is enabled.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-lg border border-line bg-sunken/40 px-3.5 py-3 text-[12px]">
+            <p class="font-medium text-ink">Rolling back</p>
+            <p class="mt-1">Keep the previous release tag or a copy of the previous files. Check out the tag, reinstall dependencies, rebuild assets and run <code class="inline-code">php artisan optimize:clear</code>. Restore the database backup only if the failed release changed data.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="troubleshooting" class="card scroll-mt-24">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Troubleshooting</h2>
+            <p class="card-sub">Common operational issues and where to look first.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="divide-y divide-line">
+            <details class="group py-3">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-medium text-ink [&::-webkit-details-marker]:hidden">The admin host returns 404<i data-lucide="plus" class="size-4 shrink-0 text-muted transition-transform group-open:rotate-45"></i></summary>
+              <p class="mt-2 pr-6 text-[12px] leading-relaxed text-sub">Check <code class="inline-code">ADMIN_HOST</code> in <code class="inline-code">.env</code>, the hosts file or DNS record, and clear the config cache with <code class="inline-code">php artisan optimize:clear</code>. The admin panel must be visited on the configured host, not by IP.</p>
+            </details>
+            <details class="group py-3">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-medium text-ink [&::-webkit-details-marker]:hidden">Google or GitHub sign-in says it is not configured<i data-lucide="plus" class="size-4 shrink-0 text-muted transition-transform group-open:rotate-45"></i></summary>
+              <p class="mt-2 pr-6 text-[12px] leading-relaxed text-sub">Add the client ID and secret under Settings → OAuth, enable the provider and save. Confirm the redirect URI matches the public site exactly, including the scheme and host.</p>
+            </details>
+            <details class="group py-3">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-medium text-ink [&::-webkit-details-marker]:hidden">Old settings or pages still appear<i data-lucide="plus" class="size-4 shrink-0 text-muted transition-transform group-open:rotate-45"></i></summary>
+              <p class="mt-2 pr-6 text-[12px] leading-relaxed text-sub">Settings and pages are cached for up to five minutes. Save the record again or run the cache task from Cron &amp; tasks. In production also run <code class="inline-code">php artisan optimize:clear</code> after a deploy.</p>
+            </details>
+            <details class="group py-3">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-medium text-ink [&::-webkit-details-marker]:hidden">Sitemap or robots.txt returns 404<i data-lucide="plus" class="size-4 shrink-0 text-muted transition-transform group-open:rotate-45"></i></summary>
+              <p class="mt-2 pr-6 text-[12px] leading-relaxed text-sub">Both routes are registered globally and should answer on the public site and the admin host. If they 404, re-run <code class="inline-code">php artisan route:cache</code> and confirm the web server rewrite rules match the bundled <code class="inline-code">.htaccess</code> or <code class="inline-code">web.config</code>.</p>
+            </details>
+            <details class="group py-3">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-medium text-ink [&::-webkit-details-marker]:hidden">A deployment breaks with a 500 error<i data-lucide="plus" class="size-4 shrink-0 text-muted transition-transform group-open:rotate-45"></i></summary>
+              <p class="mt-2 pr-6 text-[12px] leading-relaxed text-sub">Read <code class="inline-code">storage/logs/laravel.log</code>. The most common causes are stale config cache, a missing <code class="inline-code">vendor/</code> directory, incorrect file permissions on <code class="inline-code">storage/</code> and <code class="inline-code">bootstrap/cache/</code>, or an unapplied migration.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <div class="flex items-start gap-2.5 rounded-lg border border-line bg-surface px-4 py-3 text-[12px] leading-relaxed text-sub">
+        <i data-lucide="life-buoy" class="mt-0.5 size-4 shrink-0 text-muted"></i>
+        <p><span class="font-semibold text-ink">Need help?</span> Contact <a href="mailto:{{ $supportEmail }}" class="link">{{ $supportEmail }}</a> with the page URL, the exact error and the time it occurred. Include the <code class="inline-code">request_id</code> from any failing API response.</p>
+      </div>
+    </div>
+  </div>
+@endsection

@@ -16,6 +16,13 @@
     </div>
   @endif
 
+  @if (session('social_error'))
+    <div class="mt-5 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2.5 text-[12px] text-sub" role="alert">
+      <i data-lucide="circle-alert" class="mt-0.5 size-3.5 shrink-0 text-warning"></i>
+      <span>{{ session('social_error') }}</span>
+    </div>
+  @endif
+
   <form method="POST" action="{{ route('login.attempt') }}" class="mt-8 space-y-4" novalidate data-auth-form data-submit-label="Signing in…">
     @csrf
     <div data-field>
@@ -61,11 +68,4 @@
   <p class="mt-6 text-center text-[13px] text-sub">
     New to {{ mira_brand('name', 'Mira') }}? <a href="{{ route('register') }}" class="link">Create a free account</a>
   </p>
-
-  @if (app()->environment('local'))
-    <div class="mt-8 flex items-start gap-2.5 rounded-lg border border-line bg-sunken/60 p-3 text-[11.5px] leading-relaxed text-muted">
-      <i data-lucide="info" class="mt-0.5 size-3.5 shrink-0"></i>
-      <p><span class="font-medium text-sub">Demo account.</span> Use <span class="font-mono text-sub">kabir@acme.dev</span> with password <span class="font-mono text-sub">password</span>.</p>
-    </div>
-  @endif
 @endsection

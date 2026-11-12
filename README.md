@@ -25,12 +25,16 @@ themes, Lucide icons, responsive from 375px up, and accessible focus/motion beha
   `robots.txt`.
 - **Configurable settings** — site identity, marketing copy, announcements, social links,
   analytics, email sender and SEO defaults are editable at runtime.
-- **Social sign-in** — Google and GitHub OAuth with automatic account linking. Credentials
-  live in the admin panel, with `.env` values as a fallback.
+- **Social sign-in** — Google and GitHub buttons always appear on login and register.
+  Credentials live in the admin panel, with `.env` values as a fallback. Clicking a
+  provider that has not been configured returns a friendly notice instead of hiding it.
 - **Email templates** — 30 ready-made transactional emails, every one editable. Add your own,
   preview with sample data, send a test, disable without breaking the flow. Sends are logged.
 - **Configuration and database backups** — export editable settings, pages, menus, redirects
   and templates as one JSON file, merge it into another install, and download the database.
+  A super-admin-only reset returns the site to a clean install while preserving administrators.
+- **Built-in admin guide** — every setting, the OAuth workflow, backup/reset guidance and a
+  step-by-step deployment checklist live at **Admin → Admin guide**.
 - **Cron without a terminal** — scheduled maintenance, backups and cache rebuilds run from
   a VPS crontab or a token-protected URL on shared hosting. Every run is recorded.
 - **Shared hosting or VPS** — ships a root `index.php`, `.htaccess` and `web.config`, plus a
@@ -121,9 +125,16 @@ https://example.com/auth/google/callback
 https://example.com/auth/github/callback
 ```
 
-Buttons only appear when a provider is enabled *and* both a client ID and secret exist.
-`GOOGLE_*` / `GITHUB_*` in `.env` are a fallback for terminal-based deployments and are
-overridden by the admin values.
+Both buttons are always rendered so visitors can discover the feature. A provider only
+completes the OAuth handshake when it is enabled *and* has both a client ID and secret;
+otherwise the click returns a friendly message on the login page. `GOOGLE_*` / `GITHUB_*`
+in `.env` are a fallback for terminal-based deployments and are overridden by the admin
+values.
+
+The public documentation page is a CMS page. Edit its HTML under **Admin → Pages →
+Documentation**; the sidebar, mobile contents menu and filter are generated from the
+`<section id="…" data-doc-section>` headings. The API base URL and “updated” label come
+from **Settings → Developers**.
 
 ## Email templates
 
@@ -137,8 +148,11 @@ branded layout wraps bodies that do not include their own `<html>` tag. Sending 
 
 **Admin → Backups** downloads a JSON configuration file (settings, pages, menus, redirects,
 email templates), imports one back by merging by key, and downloads or stores database
-snapshots. **Admin → Cron & tasks** runs maintenance, backup and cache tasks, shows the run
-log and provides a token-protected `/cron/{token}` URL for panels without a shell.
+snapshots. A super administrator can also **reset the database** there: it clears every data
+table except migrations, administrators and sessions, then rebuilds the site with the default
+pages, settings, menus and templates. **Admin → Cron & tasks** runs maintenance, backup and
+cache tasks, shows the run log and provides a token-protected `/cron/{token}` URL for panels
+without a shell.
 
 ```bash
 php artisan mira:run-task all        # maintenance + backup + cache
@@ -149,21 +163,44 @@ VPS crontab: `* * * * * cd /var/www/mira && php artisan schedule:run`. Shared ho
 schedule the web cron URL once a day in cPanel → Cron Jobs. Both options are documented on
 the Cron & tasks page and in [docs/setup.md](docs/setup.md).
 
-## Demo credentials
+## Updating a deployment
+
+A full checklist ships inside the panel at **Admin → Admin guide → Pushing an update**, with
+the public URL, admin host and API base URL for the current install filled in. The short
+version:
+
+```bash
+php artisan down --retry=60
+git pull --ff-only
+composer install --no-dev --optimize-autoloader
+php artisan migrate --force
+npm ci && npm run build
+php artisan optimize:clear
+php artisan config:cache && php artisan route:cache && php artisan view:cache
+php artisan queue:restart
+php artisan up
+```
+
+Download the database and configuration from **Admin → Backups** first, and never run
+`migrate:fresh` against a live install. [docs/operations.md](docs/operations.md#6-pushing-an-update)
+covers rollback and FTP-only deploys.
+
+## Seeded accounts
 
 | Area | Email | Password |
 | --- | --- | --- |
 | Admin CMS (`admin.mira.localhost`) | `admin@mira.local` | `Admin!Mira2026` |
 | Customer dashboard (`mira.localhost`) | `kabir@acme.dev` | `password` |
 
-Change both before deploying. The terminal seeder creates 3 projects, 11 pages, 318
-subscribers, 12 notifications, delivery history, keys and webhooks. The bundled importable
-database is a clean install: admin only, no demo customer or delivery history.
+Change both before deploying. These accounts come from the terminal seeder
+(`php artisan migrate --seed`), which also creates 3 projects, 11 pages, 318 subscribers, 12
+notifications, delivery history, keys and webhooks. The bundled importable database is a clean
+install: administrator only, no demo customer or delivery history.
 
 ## Commands
 
 ```bash
-php artisan migrate:fresh --seed   # reset demo data
+php artisan migrate:fresh --seed   # local demo reset (drops all tables)
 php artisan serve                  # simple PHP server (single host)
 php artisan mira:run-task all      # maintenance, backup and cache tasks
 npm run build                      # copy JS + compile minified Tailwind CSS

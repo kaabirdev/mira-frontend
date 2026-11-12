@@ -7,7 +7,7 @@
       <nav class="flex items-center gap-1.5 text-[12.5px] text-muted" aria-label="Breadcrumb">
         <a href="{{ route('dashboard.notifications') }}" class="hover:text-ink">Notifications</a>
         <i data-lucide="chevron-right" class="size-3.5"></i>
-        <span class="font-mono text-[11.5px] text-sub" data-ntf-id>ntf_â€¦</span>
+        <span class="font-mono text-[11.5px] text-sub" data-ntf-id>ntf_&hellip;</span>
       </nav>
 
       <div class="page-header">
@@ -76,8 +76,8 @@
                 <span class="brand-mark size-9 shrink-0"><svg class="size-5" aria-hidden="true"><use href="#mira-mark"/></svg></span>
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center justify-between gap-2"><span class="text-[10px] font-medium text-muted">mira.dev</span><span class="text-[10px] text-muted">now</span></div>
-                  <p class="mt-1 text-[13px] font-semibold leading-snug text-ink" data-ntf-preview-title>â€”</p>
-                  <p class="mt-0.5 line-clamp-3 text-[11.5px] leading-relaxed text-sub" data-ntf-preview-body>â€”</p>
+                  <p class="mt-1 text-[13px] font-semibold leading-snug text-ink" data-ntf-preview-title>&mdash;</p>
+                  <p class="mt-0.5 line-clamp-3 text-[11.5px] leading-relaxed text-sub" data-ntf-preview-body>&mdash;</p>
                 </div>
               </div>
               <p class="mt-3 text-center text-[10px] text-muted">Chrome 131 &middot; macOS 15</p>
@@ -91,8 +91,8 @@
                 <pre class="!max-h-[260px] !p-3.5"><code id="notification-payload"></code></pre>
               </div>
               <div class="mt-3 space-y-2 text-[11.5px]">
-                <div class="flex items-start justify-between gap-3"><span class="text-muted">Click-through</span><a href="#" class="truncate font-mono text-[11px] text-link hover:underline" data-ntf-url target="_blank" rel="noreferrer">â€”</a></div>
-                <div class="flex items-start justify-between gap-3"><span class="text-muted">Idempotency key</span><span class="font-mono text-[11px] text-sub" data-ntf-idem>â€”</span></div>
+                <div class="flex items-start justify-between gap-3"><span class="text-muted">Click-through</span><a href="#" class="truncate font-mono text-[11px] text-link hover:underline" data-ntf-url target="_blank" rel="noreferrer">&mdash;</a></div>
+                <div class="flex items-start justify-between gap-3"><span class="text-muted">Idempotency key</span><span class="font-mono text-[11px] text-sub" data-ntf-idem>&mdash;</span></div>
               </div>
             </div>
           </div>
@@ -151,13 +151,13 @@
               <li class="relative">
                 <span class="absolute -left-[21px] top-1 grid size-2.5 place-items-center rounded-full border-2 border-surface bg-primary"></span>
                 <p class="text-[12.5px] font-medium text-ink">Queued</p>
-                <p class="mt-0.5 text-[11.5px] text-muted" data-ntf-queued>â€”</p>
+                <p class="mt-0.5 text-[11.5px] text-muted" data-ntf-queued>&mdash;</p>
                 <p class="mt-0.5 text-[11px] text-muted">Quota reserved &middot; jobs dispatched to platform queues</p>
               </li>
               <li class="relative">
                 <span class="absolute -left-[21px] top-1 grid size-2.5 place-items-center rounded-full border-2 border-surface bg-success"></span>
                 <p class="text-[12.5px] font-medium text-ink">Provider accepted</p>
-                <p class="mt-0.5 text-[11.5px] text-muted" data-ntf-completed>â€”</p>
+                <p class="mt-0.5 text-[11.5px] text-muted" data-ntf-completed>&mdash;</p>
                 <p class="mt-0.5 text-[11px] text-muted">First responses recorded from Web Push, FCM and APNs</p>
               </li>
               <li class="relative">

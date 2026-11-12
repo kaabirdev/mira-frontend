@@ -3,7 +3,14 @@
   const article = document.querySelector('.doc-prose');
   if (!article) return;
 
-  const sections = Array.from(article.querySelectorAll('[data-doc-section]'));
+  /* Prefer explicit section wrappers; fall back to headings with ids so the
+     CMS content can be edited without special markup. */
+  let sections = Array.from(article.querySelectorAll('[data-doc-section]'));
+
+  if (!sections.length) {
+    sections = Array.from(article.querySelectorAll('section[id], h2[id]'));
+  }
+
   const navLinks = Array.from(document.querySelectorAll('[data-doc-link]'));
 
   /* ---------- On this page ---------- */
@@ -11,14 +18,17 @@
   if (toc) {
     toc.innerHTML = sections
       .map((section) => {
-        const heading = section.querySelector('h2');
-        if (!heading) return '';
-        return `<a class="block border-l-2 border-transparent py-1 pl-3 text-[12px] leading-snug text-sub transition hover:text-ink" data-toc-link="${section.id}" href="#${section.id}">${heading.textContent}</a>`;
+        if (!section.id) return '';
+        const heading = section.matches('h2') ? section : section.querySelector('h2');
+        const title = (heading ? heading.textContent : section.textContent || '').trim();
+        if (!title) return '';
+        return `<a class="block border-l-2 border-transparent py-1 pl-3 text-[12px] leading-snug text-sub transition hover:text-ink" data-toc-link="${section.id}" href="#${section.id}">${title}</a>`;
       })
       .join('');
   }
 
   const tocLinks = Array.from(document.querySelectorAll('[data-toc-link]'));
+  const sectionElements = sections.filter((section) => section.id);
 
   function markActive(id) {
     navLinks.forEach((link) => {
@@ -36,15 +46,15 @@
   let ticking = false;
   function updateActive() {
     ticking = false;
-    if (!sections.length) return;
+    if (!sectionElements.length) return;
     const offset = 120;
-    let current = sections[0].id;
-    sections.forEach((section) => {
+    let current = sectionElements[0].id;
+    sectionElements.forEach((section) => {
       if (section.getBoundingClientRect().top - offset <= 0) current = section.id;
     });
     // The final section may never reach the offset line; treat the page end as its start.
     if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
-      current = sections[sections.length - 1].id;
+      current = sectionElements[sectionElements.length - 1].id;
     }
     markActive(current);
   }

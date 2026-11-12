@@ -18,7 +18,6 @@ use App\Models\Webhook;
 use App\Models\WebhookDelivery;
 use App\Support\Token;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -98,6 +97,7 @@ class DatabaseSeeder extends Seeder
                 'key' => 'docs', 'name' => 'Documentation', 'path' => 'docs', 'template' => 'docs',
                 'title' => 'Documentation',
                 'excerpt' => 'Everything you need to send your first notification, manage subscribers and verify webhooks.',
+                'content' => $this->docsContent(),
                 'seo_title' => 'API Documentation & Quickstart',
                 'seo_description' => 'Learn how to authenticate, register subscribers, send notifications, handle delivery status and verify signed webhooks with the Mira API.',
                 'seo_keywords' => 'mira api docs, push notification api reference, webhooks',
@@ -185,6 +185,17 @@ HTML),
         }
     }
 
+    /**
+     * The docs page ships editable HTML so developers can keep it current from
+     * Admin → Pages without a deploy.
+     */
+    protected function docsContent(): string
+    {
+        $path = database_path('seeders/content/docs.html');
+
+        return is_file($path) ? (string) file_get_contents($path) : '';
+    }
+
     protected function contentPage(string $key, string $name, string $path, string $title, string $excerpt, int $sort, string $content): array
     {
         return [
@@ -223,10 +234,15 @@ HTML),
             ['seo.robots_extra', '', 'seo', 'textarea', 'Extra robots.txt lines', 'Appended to the generated robots.txt file.'],
 
             ['marketing.hero_badge', 'Push Notification Infrastructure', 'marketing', 'text', 'Hero badge', 'Small label above the home page headline.'],
-            ['marketing.hero_title', 'Push notifications, without the infrastructure.', 'marketing', 'text', 'Hero headline', 'Main headline. Use a period to split the accent line.'],
+            ['marketing.hero_title', 'Push notifications, without the infrastructure.', 'marketing', 'text', 'Hero headline', 'Main headline. Split the accented second line at a comma, or use a pipe character (|) for full control.'],
             ['marketing.hero_subtitle', 'One REST API for Web Push, Android and iOS. Mira handles provider integrations, async queues, retries, quota reservations, delivery logs and signed webhooks.', 'marketing', 'textarea', 'Hero subtitle', 'Supporting paragraph below the headline.'],
             ['marketing.cta_label', 'Start free', 'marketing', 'text', 'Primary CTA label', 'Shown in the header and hero.'],
             ['marketing.free_note', '1,000 free units / day', 'marketing', 'text', 'Free tier note', 'Displayed under the hero actions.'],
+
+            ['developers.api_base_url', 'https://api.lazytown.dev/v1', 'developers', 'text', 'API base URL', 'Shown in the documentation header, sidebar and home page code samples. Change it when you move the API to a custom domain.'],
+            ['developers.docs_updated_label', '', 'developers', 'text', 'Documentation updated label', 'Optional override for the “Updated …” label on the docs page. Leave empty to use the page last-modified date.'],
+            ['developers.support_email', 'support@mira.local', 'developers', 'text', 'Developer support email', 'Displayed in the admin guide and developer documentation.'],
+            ['developers.sdk_note', 'No SDK required. Any HTTP client works, and OpenAPI 3.1 documentation is available from your dashboard.', 'developers', 'textarea', 'Developer note', 'Short guidance shown to developers integrating the API.'],
 
             ['announcement.enabled', '0', 'marketing', 'boolean', 'Show announcement bar', 'Display a dismissible bar above the header.'],
             ['announcement.text', 'New: configurable page handles and an SEO audit are live in the admin panel.', 'marketing', 'text', 'Announcement text', 'Keep it short.'],
@@ -253,7 +269,7 @@ HTML),
                 'type' => $type,
                 'label' => $label,
                 'description' => $description,
-                'is_public' => in_array($group, ['general', 'seo', 'marketing', 'social', 'integrations'], true),
+                'is_public' => in_array($group, ['general', 'seo', 'marketing', 'social', 'integrations', 'developers'], true),
                 'sort' => $i,
             ]);
         }

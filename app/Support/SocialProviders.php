@@ -43,6 +43,20 @@ class SocialProviders
     }
 
     /**
+     * Every supported provider, keyed by slug.
+     *
+     * The sign-in buttons are always rendered so visitors can discover the
+     * feature. Clicking one before it is configured returns a friendly notice
+     * instead of hiding the option from the page.
+     *
+     * @return array<string, array{label: string, icon: string}>
+     */
+    public static function all(): array
+    {
+        return self::PROVIDERS;
+    }
+
+    /**
      * Enabled providers that have credentials, keyed by provider slug.
      *
      * @return array<string, array{label: string, icon: string}>

@@ -10,7 +10,7 @@
             <h1 class="text-[24px] font-semibold leading-tight tracking-[-0.03em]">Overview</h1>
             <span class="badge badge-success"><span class="dot"></span>Operational</span>
           </div>
-          <p class="mt-1.5 text-[13.5px] text-muted">Delivery health for <span class="js-project-name font-medium text-sub">Acme Production</span> &middot; updated just now</p>
+          <p class="mt-1.5 text-[13.5px] text-muted">Delivery health for <span class="js-project-name font-medium text-sub">{{ $data['projects'][0]['name'] ?? 'your project' }}</span> &middot; updated just now</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" class="btn btn-secondary btn-sm" id="overview-refresh">
@@ -204,7 +204,7 @@
               </button>
             </div>
             <pre id="quickstart-code" class="mt-3 overflow-x-auto text-[11.5px] leading-[1.8] text-[#dbe6f7]"><code><span class="token-fn">curl</span> https://api.lazytown.dev/v1/notifications \
-  -H <span class="token-str">"Authorization: Bearer mira_sk_live_â€¦f9a2"</span> \
+  -H <span class="token-str">"Authorization: Bearer mira_sk_live_&hellip;f9a2"</span> \
   -H <span class="token-str">"Content-Type: application/json"</span> \
   -H <span class="token-str">"Idempotency-Key: launch-2026-11-10"</span> \
   -d <span class="token-str">'{

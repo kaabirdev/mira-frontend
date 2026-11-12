@@ -111,6 +111,19 @@ Restore:
 The database contains password hashes, API key hashes and customer data. Store downloads
 securely and delete them when finished.
 
+### Reset to a clean install
+
+Super administrators can use **Admin → Backups → Reset database**. It truncates every table
+except `migrations`, `admins` and `sessions`, then runs `InstallSeeder`, so the site is rebuilt
+with the default pages, settings, menus and email templates. Administrator accounts, their
+passwords and the current session survive; customers, projects, subscribers, notifications,
+deliveries, API keys, webhooks, audit history and OAuth credentials do not. The confirmation
+field requires typing `RESET`.
+
+Always download the database and configuration first. On the command line the equivalent
+destructive reset is `php artisan migrate:fresh --seed`, but that also removes administrators
+and should never run against production.
+
 ## 4. Google and GitHub sign-in
 
 ### Google
@@ -128,8 +141,9 @@ securely and delete them when finished.
 
 ### Behaviour
 
-- Buttons appear on `/login` and `/register` only when the provider is enabled and both
-  credentials exist. The redirect routes return 404 otherwise.
+- Both buttons always appear on `/login` and `/register` so visitors can discover the feature.
+  A provider only completes the OAuth handshake when it is enabled and both credentials exist;
+  otherwise the click redirects back to the login page with a friendly notice instead of a 404.
 - An existing account with the same verified email is linked automatically; otherwise a new
   customer, project and welcome email are created.
 - Admin accounts cannot sign in with a social provider — the admin panel keeps its own guard.
@@ -195,11 +209,38 @@ C:\xampp\php\php.exe C:\xampp\htdocs\mira\artisan mira:run-task all
 
 Every run, from any trigger, is stored in `cron_runs` and shown under **Cron & tasks**.
 
-## 6. Troubleshooting
+## 6. Pushing an update
+
+The same checklist is built into the panel at **Admin → Admin guide → Pushing an update**,
+with the deployment URLs for this installation already filled in.
+
+```bash
+php artisan down --retry=60
+git pull --ff-only
+composer install --no-dev --optimize-autoloader
+php artisan migrate --force
+npm ci && npm run build
+php artisan optimize:clear
+php artisan config:cache && php artisan route:cache && php artisan view:cache
+php artisan queue:restart
+php artisan up
+```
+
+- Download the database and configuration from **Admin → Backups** before deploying.
+- Never run `migrate:fresh` on a live installation; it drops every table.
+- When the host has no Node.js, build locally and upload `public/assets/css/` and
+  `public/assets/js/`.
+- After the deploy, check `/`, `/docs`, `/sitemap.xml`, `/robots.txt` and the admin host.
+  Send a test email and a test webhook, and confirm OAuth still works if it is enabled.
+- To roll back, check out the previous tag, reinstall dependencies, rebuild assets and run
+  `php artisan optimize:clear`. Restore the database backup only if the failed release
+  changed data.
+
+## 7. Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
-| Social buttons missing | Provider disabled, or client ID/secret empty. Enable it under Settings → OAuth. |
+| Social sign-in says it is not configured | Add the client ID and secret under Settings → OAuth, enable the provider and save. Buttons are always visible; the notice is expected until it is configured. |
 | OAuth callback error | The redirect URI registered with the provider must match `/auth/{provider}/callback` exactly, including scheme and host. |
 | Test email says failed | Check `storage/logs/laravel.log`, the `email_logs` table and `MAIL_*` values. |
 | Config import rejected | The file must be exported by Mira (`"format": "mira-config"`) and not from a newer version. |
