@@ -121,7 +121,7 @@
         @endif
 
         <article class="doc-prose mt-10">
-          {!! $page->content !!}
+          {!! mira_content_urls($page->content) !!}
         </article>
 
         <div class="mt-12 flex flex-col gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">

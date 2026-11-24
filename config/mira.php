@@ -17,10 +17,14 @@ return [
     |--------------------------------------------------------------------------
     | Admin panel
     |--------------------------------------------------------------------------
-    | The admin panel only answers on this host. In production set
-    | ADMIN_HOST=admin.your-domain.com and point DNS at the app.
+    | By default the admin panel only answers on ADMIN_HOST, a dedicated
+    | subdomain that points at the same application. Leave ADMIN_HOST empty
+    | (or equal to the public host) to mount the panel at ADMIN_PATH on the
+    | main domain instead. That single-host mode is what localhost and IP
+    | installs use so the admin works without extra DNS.
     */
     'admin_host' => env('ADMIN_HOST', 'admin.mira.local'),
+    'admin_path' => trim((string) env('ADMIN_PATH', 'admin'), '/'),
     'admin_allowed_ips' => array_values(array_filter(array_map('trim', explode(',', (string) env('ADMIN_ALLOWED_IPS', ''))))),
     'admin_session_timeout' => (int) env('ADMIN_SESSION_TIMEOUT', 60), // minutes
 

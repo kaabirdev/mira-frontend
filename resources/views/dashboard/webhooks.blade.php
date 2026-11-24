@@ -13,7 +13,7 @@
           <p class="mt-1.5 text-[13.5px] text-muted">HMAC-SHA256 signed events with automatic retries and full delivery history.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <a href="../{{ page_url('docs') }}#webhooks" class="btn btn-secondary btn-sm"><i data-lucide="book-open" class="size-[15px]"></i>Webhook guide</a>
+          <a href="{{ page_url('docs') }}#webhooks" class="btn btn-secondary btn-sm"><i data-lucide="book-open" class="size-[15px]"></i>Webhook guide</a>
           <button type="button" class="btn btn-primary btn-sm" data-webhook-create><i data-lucide="plus" class="size-[15px]"></i>Add endpoint</button>
         </div>
       </div>
@@ -21,7 +21,7 @@
       <div class="flex flex-col gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-card sm:flex-row sm:items-center">
         <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-link"><i data-lucide="shield-check" class="size-4"></i></span>
         <p class="flex-1 text-[12px] leading-relaxed text-sub"><span class="font-medium text-ink">Signed with HMAC-SHA256.</span> Verify <code class="inline-code">X-Mira-Signature</code> against <code class="inline-code">X-Mira-Timestamp</code> and the raw body. Replay protection rejects stale timestamps.</p>
-        <a href="../{{ page_url('docs') }}#webhooks" class="btn btn-ghost btn-sm shrink-0">Header reference<i data-lucide="arrow-right" class="size-3.5"></i></a>
+        <a href="{{ page_url('docs') }}#webhooks" class="btn btn-ghost btn-sm shrink-0">Header reference<i data-lucide="arrow-right" class="size-3.5"></i></a>
       </div>
 
       <section class="card" aria-labelledby="endpoints-title">

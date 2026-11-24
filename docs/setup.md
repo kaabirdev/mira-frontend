@@ -42,19 +42,35 @@ Every shared hosting account can run Mira without shell access:
 
 1. Upload the project, including `vendor/` (or use your panel's Composer tool). Node.js is
    only needed if you change CSS or JavaScript; built assets are included.
-2. Make `storage/` and `bootstrap/cache/` writable (usually `755` or `775`).
-3. Either upload `database/install/mira.sqlite` to `database/database.sqlite`, or just open
-   the site: `bootstrap/installer.php` copies it on the first request.
-4. Open the site once. The installer also creates `.env` from `.env.example`, writes a random
-   `APP_KEY`, creates storage folders and retries safely on later requests.
+2. Make the project root, `storage/`, `bootstrap/cache/` and `database/` writable (usually
+   `755` or `775`, and the root only during installation).
+3. Open the site. With no `storage/installed.lock`, the first HTML request redirects to
+   `<site>/install/` — for example `http://localhost/mira/install/` — before Laravel boots,
+   so a missing `APP_KEY` is not a problem.
+4. Complete the single form:
 
-The bundled database is a clean install (1 admin, 11 pages, menus, 46 settings, 30 email
-templates, no demo customers). The terminal seeder remains available as an alternative and
-also loads demo data.
+   | Field | Notes |
+   | --- | --- |
+   | Site name | Used for `APP_NAME`, the site title and email sender |
+   | Application URL | Full origin: `https://example.com`, `http://localhost/mira`, … |
+   | Admin layout | Dedicated subdomain (default for real domains) or `/admin` path (default for localhost/IPs) |
+   | Administrator | Name, email and password for the first super administrator |
+   | Database | SQLite (copies the bundled clean file) or MySQL (creates the database and runs migrations) |
 
-The installer only creates missing files; it never overwrites an existing `.env` or
-database. For extra safety, delete `bootstrap/installer.php` and `INSTALL.txt` after the
-site is live, or leave them in place because every step becomes a no-op.
+5. The installer writes `.env` with `APP_ENV=production`, `APP_DEBUG=false` and a random
+   `APP_KEY`, provisions the database, replaces the bundled placeholder administrator, writes
+   `storage/installed.lock`, then deletes `install/` and `public/install/`. It shows the sign-in
+   URL when it finishes.
+
+The bundled database is a clean install (1 placeholder admin, 11 pages, menus, settings, 30
+email templates, no demo customers). The terminal seeder remains available as an alternative
+and also loads demo data.
+
+Revisiting the installer after a successful install shows the installation summary and does
+not overwrite the site. If the directories could not be deleted automatically, remove
+`install/` and `public/install/` over FTP; the application never needs them again. Installer
+failures are appended to `storage/logs/installer.log`.
+
 
 ### Root document root (no `public/` targeting)
 
@@ -78,7 +94,8 @@ hosts that cannot.
 | Key | Purpose | Default |
 | --- | --- | --- |
 | `APP_URL` | Canonical public origin | `http://mira.localhost` |
-| `ADMIN_HOST` | Hostname that serves the admin CMS | `admin.mira.localhost` |
+| `ADMIN_HOST` | Hostname that serves the admin CMS; empty means single-host mode | `admin.mira.localhost` |
+| `ADMIN_PATH` | Path used for admin routes in single-host mode | `admin` |
 | `ADMIN_ALLOWED_IPS` | Comma-separated IPs/CIDRs allowed to reach admin; empty means all | empty |
 | `ADMIN_SESSION_TIMEOUT` | Admin idle timeout in minutes | `60` |
 | `MIRA_DAILY_FREE_UNITS` | Daily quota per project | `1000` |
@@ -87,7 +104,9 @@ hosts that cannot.
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth fallback when the admin values are empty | empty |
 
 `ADMIN_HOST` must exactly match the host the browser requests. Use a dedicated subdomain
-in production, for example `admin.example.com`.
+in production, for example `admin.example.com`. If a host cannot create subdomains, leave
+`ADMIN_HOST=` empty: admin routes then mount at `ADMIN_PATH` (`/admin` by default) on the
+application host, still protected by the admin guard, idle timeout and optional IP allowlist.
 
 OAuth credentials are normally stored in the database through **Admin → Settings → OAuth**,
 so they can be changed without editing files or restarting PHP. The `GOOGLE_*` and
@@ -118,10 +137,10 @@ Then run `php artisan migrate --seed`.
 
 ## 3. Local hostnames
 
-The admin panel is intentionally invisible on the public host, so local development needs
-two hostnames.
+Local installs default to single-host mode, so `http://localhost/mira/admin` works with no
+hosts-file changes. To exercise the production-style dedicated admin host, add two names.
 
-Add to `C:\Windows\System32\drivers\etc\hosts` (Administrator):
+For the dedicated-host layout, add to `C:\Windows\System32\drivers\etc\hosts` (Administrator):
 
 ```
 127.0.0.1  mira.localhost
@@ -134,7 +153,9 @@ Or run the included helper from an elevated PowerShell:
 powershell -ExecutionPolicy Bypass -File scripts/setup-hosts.ps1
 ```
 
-On macOS/Linux edit `/etc/hosts` with the same two lines.
+On macOS/Linux edit `/etc/hosts` with the same two lines. Then set
+`ADMIN_HOST=admin.mira.localhost`; the public site returns 404 for admin routes and the panel
+only answers on the admin host.
 
 ## 4. Web server
 
@@ -202,10 +223,24 @@ server {
 
 ### Single-host option
 
-The admin host requirement is enforced in code. For a quick local check you can run
-`php artisan serve` and use curl with a `Host` header, but a browser needs the hosts entries
-above. Do not remove the host middleware to work around DNS; doing so weakens the security
+The dedicated admin host is the strongest layout, but it is not required. With
+`ADMIN_HOST=` empty, the panel answers at `/<ADMIN_PATH>` (`/admin` by default) on the
+application host. Local installs default to this mode; the installer picks it automatically
+for `localhost`, `127.0.0.1`, `*.localhost` and `*.test`.
+
+```dotenv
+APP_URL=http://localhost/mira
+ADMIN_HOST=
+ADMIN_PATH=admin
+```
+
+In this mode the public site and the admin panel share one hostname. The admin guard,
+session timeout, rate limiting and `ADMIN_ALLOWED_IPS` still apply. Do not remove the host
+middleware in dedicated-host mode to work around DNS; doing so weakens the security
 separation.
+
+`php artisan serve` works in single-host mode without hosts entries. To exercise the
+dedicated-host layout locally, use the hosts entries above and `ADMIN_HOST=admin.mira.localhost`.
 
 ## 5. Assets
 
@@ -228,7 +263,10 @@ The terminal seeder creates:
 - Customer: `kabir@acme.dev` / `password`
 
 The bundled importable database (`database/install/mira.sqlite`) contains the same admin,
-pages, settings, menus and templates but no demo customer or delivery history.
+pages, settings, menus and templates but no demo customer or delivery history. The web
+installer replaces the bundled administrator with the account entered in the form, so a fresh
+upload never keeps the placeholder password. The sign-in and registration screens do not
+print demo credentials.
 
 After signing into the admin host you can create additional admins under **Admins**
 (super administrators only), change your password, and manage pages, menus, redirects,
@@ -236,17 +274,20 @@ settings and the audit log. New customers can self-register on the public site.
 
 ## 7. Production checklist
 
-1. Set `APP_ENV=production` and `APP_DEBUG=false`.
-2. Generate a fresh `APP_KEY`; never reuse the demo key.
-3. Set `APP_URL=https://example.com` and `ADMIN_HOST=admin.example.com`.
+1. Set `APP_ENV=production` and `APP_DEBUG=false` (the installer already does).
+2. Generate a fresh `APP_KEY`; never reuse the demo key (the installer already does).
+3. Set `APP_URL=https://example.com` and either `ADMIN_HOST=admin.example.com` or, for a
+   single-host install, `ADMIN_HOST=` with `ADMIN_PATH=admin`.
 4. Serve exclusively over HTTPS and set `SESSION_SECURE_COOKIE=true`.
 5. Set `ADMIN_ALLOWED_IPS` to your office/VPN ranges when practical.
-6. Replace the seeded admin and customer passwords, or remove the demo accounts.
+6. Confirm the web installer created your administrator, then remove any seeded demo accounts
+   and customer passwords that remain from a terminal seeder run.
 7. Configure backups; the database holds all pages, settings and delivery history. Use
    **Admin → Backups** or the daily `backup` task.
 8. Run `php artisan optimize` (config/route/view cache) and `npm run build`.
-9. Ensure `storage/` and `bootstrap/cache/` are writable and the web root is `public/` when
-   possible, or the project root with the bundled `index.php` and `.htaccess`.
+9. Ensure `storage/` and `bootstrap/cache/` are writable, `storage/installed.lock` exists and
+   `install/` / `public/install/` are gone. The web root is `public/` when possible, or the
+   project root with the bundled `index.php` and `.htaccess`.
 10. Keep `.env`, `storage/`, `vendor/` and `node_modules/` outside the served directory.
 11. Point the same document root at both hosts; isolate them at the DNS/proxy layer if
     your infrastructure supports it.
@@ -334,7 +375,9 @@ set the from address under **Admin → Settings → Email**. See
 
 | Symptom | Fix |
 | --- | --- |
-| Admin host returns 404 | Confirm `ADMIN_HOST` matches the requested host and the hosts entry exists |
+| Redirected to `/install/` on every page | `storage/installed.lock` is missing or `storage/` is not writable. An existing `.env` plus database recreates the lock; a failed installer run leaves `storage/install-in-progress`, so fix the reported problem and submit the form again |
+| Installer says a folder is not writable | Fix permissions on the project root, `storage/`, `bootstrap/cache/` or `database/` and reload |
+| Admin host returns 404 | Confirm `ADMIN_HOST` matches the requested host and the hosts entry exists, or leave it empty and use `/ADMIN_PATH` |
 | Admin returns 403 | `ADMIN_ALLOWED_IPS` does not include your IP |
 | Site returns 404 for a page | Publish the page or check its handle under Admin → Pages |
 | Old URL does not redirect | A redirect is created automatically on handle change; verify under Admin → Redirects |

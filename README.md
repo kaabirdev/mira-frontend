@@ -15,7 +15,8 @@ themes, Lucide icons, responsive from 375px up, and accessible focus/motion beha
 - **Editable handles** — rename `/pricing` to `/pricing-list` in the admin panel. The old
   handle becomes a permanent 301 automatically.
 - **Separate admin host** — the CMS only answers on `ADMIN_HOST`, with its own guard,
-  idle timeout, optional IP allowlist, audit log and rate limiting.
+  idle timeout, optional IP allowlist, audit log and rate limiting. Hosts that cannot create
+  a subdomain can set `ADMIN_HOST=` empty to mount the panel at `/admin` on the public host.
 - **Real dashboard backend** — projects, subscribers, notifications, deliveries, API keys,
   webhooks, usage and profile/password changes all persist in the database.
 - **Delivery engine** — quota reservation before queueing, synchronous demo transport,
@@ -33,12 +34,14 @@ themes, Lucide icons, responsive from 375px up, and accessible focus/motion beha
 - **Configuration and database backups** — export editable settings, pages, menus, redirects
   and templates as one JSON file, merge it into another install, and download the database.
   A super-admin-only reset returns the site to a clean install while preserving administrators.
-- **Built-in admin guide** — every setting, the OAuth workflow, backup/reset guidance and a
-  step-by-step deployment checklist live at **Admin → Admin guide**.
+- **Built-in guides** — **Admin → Admin guide** documents every setting, the OAuth workflow,
+  backups, reset and the deployment checklist. **Admin → Developer guide**, visible to super
+  administrators only, covers the web installer, document roots, local hosts, shared hosting,
+  DNS, `admin.`/`api.` subdomains, HTTPS, cron and troubleshooting.
 - **Cron without a terminal** — scheduled maintenance, backups and cache rebuilds run from
   a VPS crontab or a token-protected URL on shared hosting. Every run is recorded.
-- **Shared hosting or VPS** — ships a root `index.php`, `.htaccess` and `web.config`, plus a
-  bundled importable SQLite database and a first-request installer that needs no shell.
+- **Shared hosting or VPS** — ships a root `index.php`, `.htaccess` and `web.config`, a
+  bundled importable SQLite database and a self-deleting web installer that needs no shell.
 - **Hardened defaults** — CSP and security headers, hashed API keys, CSRF on every form,
   throttled auth endpoints, hashed passwords and no exposed `.php` URLs.
 
@@ -90,30 +93,40 @@ production deployment checklist.
 
 ## Install without a terminal
 
-Shared hosting usually gives you FTP and a control panel, not a shell. Mira supports that:
+Shared hosting usually gives you FTP and a control panel, not a shell. Mira ships a guided
+web installer for exactly that case:
 
-1. Upload the whole project (including `vendor/`, or install Composer from your panel) and
-   make `storage/` and `bootstrap/cache/` writable.
-2. Upload the bundled `database/install/mira.sqlite` as `database/database.sqlite`, or just
-   let the first page request copy it for you.
-3. Open the site. `bootstrap/installer.php` creates `.env` from `.env.example`, generates
-   `APP_KEY`, copies the bundled database and creates the storage folders. No command needed.
-4. Sign in at `/login`, then set the admin host and real passwords.
-
-The bundled database is a clean install: 1 administrator, 11 CMS pages, navigation, all
-settings and 30 email templates. It contains no demo customers or delivery history.
+1. Upload the whole project, including `vendor/` (or install Composer from your panel), and
+   make the project root, `storage/`, `bootstrap/cache/` and `database/` writable.
+2. Open the site. Without `storage/installed.lock`, the first HTML request redirects to
+   `<site>/install/` — for example `http://localhost/mira/install/`.
+3. Fill in one form: site name, application URL, admin layout, administrator account and
+   SQLite or MySQL credentials. No commands, no manual `.env` editing.
+4. The installer writes `.env` with production defaults and a random `APP_KEY`, provisions
+   the database (copying the bundled clean SQLite file or creating the MySQL schema),
+   replaces the bundled administrator with the account you entered, writes
+   `storage/installed.lock`, and then deletes `install/` and `public/install/`.
+5. You land on the admin sign-in with the URL for your chosen layout.
 
 ```text
-Admin:    admin@mira.local / Admin!Mira2026   (change immediately)
-Customer: none until someone registers
+Fresh install:  https://example.com/install/
+Admin (host):   https://admin.example.com/login
+Admin (path):   https://example.com/admin/login
 ```
 
-Terminal installs keep working exactly as before with `php artisan migrate --seed`; the
-seeder also includes demo data. Both paths produce the same schema.
+There are no demo credentials on the login screen. The bundled database is a clean install —
+1 placeholder administrator, 11 CMS pages, navigation, all settings and 30 email templates —
+and no demo customers or delivery history.
 
-Full instructions, including root-document-root hosting with the included `index.php`,
-`.htaccess` and `web.config`, are in [docs/setup.md](docs/setup.md) and the root
-[INSTALL.txt](INSTALL.txt).
+The installer is also safe to revisit when a lock already exists: it shows the installation
+summary instead of overwriting the site. An existing install that already has a valid `.env`
+and database is recognised automatically, so updating the code never sends a live site back
+to the installer. Terminal installs keep working as before with `php artisan migrate --seed`
+(the seeder adds demo data). Both paths produce the same schema.
+
+Full instructions for XAMPP, shared hosting, root-document-root layouts, DNS, subdomains and
+updates are in [docs/setup.md](docs/setup.md) and [INSTALL.txt](INSTALL.txt), and inside the
+panel at **Admin → Developer guide**.
 
 ## Social sign-in
 
@@ -165,7 +178,8 @@ the Cron & tasks page and in [docs/setup.md](docs/setup.md).
 
 ## Updating a deployment
 
-A full checklist ships inside the panel at **Admin → Admin guide → Pushing an update**, with
+A full checklist ships inside the panel at **Admin → Admin guide → Pushing an update** and
+**Admin → Developer guide → Shipping an update**, with
 the public URL, admin host and API base URL for the current install filled in. The short
 version:
 
@@ -195,7 +209,8 @@ covers rollback and FTP-only deploys.
 Change both before deploying. These accounts come from the terminal seeder
 (`php artisan migrate --seed`), which also creates 3 projects, 11 pages, 318 subscribers, 12
 notifications, delivery history, keys and webhooks. The bundled importable database is a clean
-install: administrator only, no demo customer or delivery history.
+install: administrator only, no demo customer or delivery history. A web install replaces the
+placeholder administrator entirely, and no credentials are printed on the login screen.
 
 ## Commands
 
@@ -224,7 +239,8 @@ app/Support/                   Settings, PageRepository, SEO, DashboardData, dis
 database/migrations/           schema
 database/install/              bundled importable SQLite database
 database/seeders/              demo content, platform defaults and email templates
-bootstrap/installer.php        first-request installer for shared hosting
+bootstrap/installer.php        base path, install detection and redirect helpers
+install/                       self-deleting web installer
 resources/views/site/          marketing templates (home, docs, status, default)
 resources/views/dashboard/     customer dashboard views
 resources/views/admin/         admin CMS views

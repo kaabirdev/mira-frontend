@@ -13,6 +13,7 @@
 
 require __DIR__.'/bootstrap/installer.php';
 mira_bootstrap_install();
+mira_redirect_to_installer();
 
 if (! is_file(__DIR__.'/vendor/autoload.php')) {
     http_response_code(500);
@@ -33,9 +34,29 @@ $requestPath = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH
 $requestPath = is_string($requestPath) ? rawurldecode($requestPath) : '/';
 $publicRoot = realpath(__DIR__.'/public');
 
-// Serve built assets directly when the server has no rewrite rule.
-if ($requestPath !== '/' && strpos($requestPath, "\0") === false && strpos($requestPath, '..') === false && $publicRoot) {
-    $candidate = realpath(__DIR__.'/public'.$requestPath);
+// The guided installer is a physical directory, so it also has to work when
+// mod_rewrite is unavailable or the application lives in a subdirectory.
+$basePath = mira_base_path();
+$relativePath = $requestPath;
+
+if ($basePath !== '') {
+    if ($requestPath === $basePath) {
+        $relativePath = '/';
+    } elseif (str_starts_with($requestPath, $basePath.'/')) {
+        $relativePath = substr($requestPath, strlen($basePath)) ?: '/';
+    }
+}
+
+if (($relativePath === '/install' || $relativePath === '/install/' || str_starts_with($relativePath, '/install/'))
+    && is_file(__DIR__.'/install/index.php')) {
+    require __DIR__.'/install/index.php';
+    exit;
+}
+
+// Serve built assets directly when the server has no rewrite rule. Strip the
+// application base path first so /mira/assets/... maps to public/assets/....
+if ($relativePath !== '/' && strpos($relativePath, "\0") === false && strpos($relativePath, '..') === false && $publicRoot) {
+    $candidate = realpath(__DIR__.'/public'.$relativePath);
 
     if ($candidate
         && str_starts_with($candidate, $publicRoot.DIRECTORY_SEPARATOR)

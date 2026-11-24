@@ -68,6 +68,7 @@ class SiteController extends Controller
             'User-agent: *',
             'Allow: /',
             'Disallow: /app',
+            'Disallow: /admin',
             'Disallow: /login',
             'Disallow: /register',
             'Disallow: /v1',

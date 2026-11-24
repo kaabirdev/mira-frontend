@@ -10,7 +10,7 @@
           <p class="mt-1.5 text-[13.5px] text-muted">Every project has isolated subscribers, API keys, delivery records, webhooks and usage.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <a href="../{{ page_url('docs') }}#projects" class="btn btn-secondary btn-sm"><i data-lucide="book-open" class="size-[15px]"></i>How projects work</a>
+          <a href="{{ page_url('docs') }}#projects" class="btn btn-secondary btn-sm"><i data-lucide="book-open" class="size-[15px]"></i>How projects work</a>
           <button type="button" class="btn btn-primary btn-sm" data-project-create><i data-lucide="plus" class="size-[15px]"></i>New project</button>
         </div>
       </div>

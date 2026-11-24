@@ -32,7 +32,17 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->redirectGuestsTo(function ($request) {
-            if (strtolower($request->getHost()) === strtolower((string) config('mira.admin_host'))) {
+            $adminHost = strtolower((string) config('mira.admin_host'));
+            $appHost = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
+            $adminPath = trim((string) config('mira.admin_path', 'admin'), '/');
+
+            if ($adminHost !== '' && strtolower($request->getHost()) === $adminHost) {
+                return route('admin.login');
+            }
+
+            // Single-host mode: the panel lives at /admin on the public host.
+            if (($adminHost === '' || $adminHost === $appHost)
+                && ($request->is($adminPath) || $request->is($adminPath.'/*'))) {
                 return route('admin.login');
             }
 

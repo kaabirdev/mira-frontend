@@ -33,7 +33,7 @@
           <span class="dot text-success"></span>Restricted area
         </span>
         <h1 class="mt-4 text-[28px] font-semibold leading-tight tracking-[-0.035em] text-ink">Admin sign in</h1>
-        <p class="mt-2 text-[13.5px] leading-relaxed text-sub">Manage pages, URLs, SEO and platform settings. This host is separate from the customer app.</p>
+        <p class="mt-2 text-[13.5px] leading-relaxed text-sub">Manage pages, URLs, SEO and platform settings. {{ config('mira.admin_host') !== '' ? 'This host is separate from the customer app.' : 'You are signed in to the management area of this site.' }}</p>
       </div>
 
       @if (session('status'))
@@ -75,18 +75,11 @@
           Sign in to admin<i data-lucide="arrow-right" class="size-4"></i>
         </button>
       </form>
-
-      @if (app()->environment('local'))
-        <div class="mt-8 flex items-start gap-2.5 rounded-lg border border-line bg-sunken/60 p-3 text-[11.5px] leading-relaxed text-muted">
-          <i data-lucide="info" class="mt-0.5 size-3.5 shrink-0"></i>
-          <p><span class="font-medium text-sub">Demo admin.</span> <span class="font-mono text-sub">admin@mira.local</span> / <span class="font-mono text-sub">Admin!Mira2026</span></p>
-        </div>
-      @endif
     </main>
 
     <footer class="flex flex-col gap-2 border-t border-line py-4 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between">
       <p>&copy; {{ date('Y') }} {{ mira_brand('company', 'LazyTown') }}. Admin panel.</p>
-      <span class="font-mono">{{ config('mira.admin_host') }}</span>
+      <span class="font-mono">{{ config('mira.admin_host') !== '' ? config('mira.admin_host') : '/'.config('mira.admin_path') }}</span>
     </footer>
   </div>
 
@@ -102,7 +95,7 @@
       <p class="mt-4 max-w-sm text-[13px] leading-relaxed text-[#a8bdd4]">Change a page handle and Mira creates the 301 redirect automatically. Keep titles, descriptions, canonicals and structured data in one audited place.</p>
       <dl class="mt-8 grid grid-cols-3 gap-4 border-t border-[#1e2a3f] pt-5">
         <div><dt class="text-[10px] uppercase tracking-[0.1em] text-[#7c8ba1]">CMS</dt><dd class="mt-1 font-mono text-[13px] text-white">Dynamic</dd></div>
-        <div><dt class="text-[10px] uppercase tracking-[0.1em] text-[#7c8ba1]">Host</dt><dd class="mt-1 font-mono text-[13px] text-white">Separate</dd></div>
+        <div><dt class="text-[10px] uppercase tracking-[0.1em] text-[#7c8ba1]">Host</dt><dd class="mt-1 font-mono text-[13px] text-white">{{ config('mira.admin_host') !== '' ? 'Separate' : 'Path' }}</dd></div>
         <div><dt class="text-[10px] uppercase tracking-[0.1em] text-[#7c8ba1]">Audit</dt><dd class="mt-1 font-mono text-[13px] text-white">Every write</dd></div>
       </dl>
     </div>

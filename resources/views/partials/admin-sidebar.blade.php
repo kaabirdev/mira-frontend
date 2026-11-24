@@ -18,6 +18,7 @@
           ['route' => 'admin.docs.index', 'match' => 'admin.docs.*', 'label' => 'Admin guide', 'icon' => 'book-open-text'],
       ],
       'Security' => array_values(array_filter([
+          $isSuper ? ['route' => 'admin.developer-guide', 'match' => 'admin.developer-guide', 'label' => 'Developer guide', 'icon' => 'terminal'] : null,
           $isSuper ? ['route' => 'admin.admins.index', 'match' => 'admin.admins.*', 'label' => 'Administrators', 'icon' => 'shield-check'] : null,
           ['route' => 'admin.audit.index', 'match' => 'admin.audit.*', 'label' => 'Audit log', 'icon' => 'scroll-text'],
       ])),

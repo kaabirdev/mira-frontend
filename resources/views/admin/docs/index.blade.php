@@ -39,6 +39,9 @@
     </div>
     <div class="flex flex-wrap gap-2">
       <a href="{{ route('admin.settings.index') }}" class="btn btn-secondary btn-sm"><i data-lucide="settings-2" class="size-3.5"></i>Open settings</a>
+      @if (auth('admin')->user()?->isSuperAdmin())
+        <a href="{{ route('admin.developer-guide') }}" class="btn btn-secondary btn-sm"><i data-lucide="terminal" class="size-3.5"></i>Developer guide</a>
+      @endif
       <a href="{{ route('admin.backups.index') }}" class="btn btn-secondary btn-sm"><i data-lucide="database" class="size-3.5"></i>Backups</a>
     </div>
   </div>
@@ -49,8 +52,8 @@
       <p class="mt-2 break-all font-mono text-[12px] text-ink">{{ $publicUrl }}</p>
     </div>
     <div class="stat-card">
-      <p class="stat-label">Admin host</p>
-      <p class="mt-2 break-all font-mono text-[12px] text-ink">{{ $adminHost }}</p>
+      <p class="stat-label">Admin access</p>
+      <p class="mt-2 break-all font-mono text-[12px] text-ink">{{ $adminHost !== '' ? $adminHost : 'Single host · /'.config('mira.admin_path') }}</p>
     </div>
     <div class="stat-card">
       <p class="stat-label">Runtime</p>
@@ -88,7 +91,7 @@
           </div>
         </div>
         <div class="card-body space-y-4 text-[13px] leading-relaxed text-sub">
-          <p>The admin panel only answers on <code class="inline-code">{{ $adminHost }}</code>. Requests to admin routes on any other host return 404, and public routes on the admin host return 404. Both hosts share one document root.</p>
+          <p>The admin panel answers on <code class="inline-code">{{ $adminHost !== '' ? $adminHost : $publicUrl.'/'.config('mira.admin_path') }}</code>. In dedicated-host mode, requests to admin routes on any other host return 404, and public routes on the admin host return 404. Single-host mode keeps admin routes under <code class="inline-code">/{{ config('mira.admin_path') }}</code> and leaves the public site untouched. Both layouts share one document root.</p>
           <div class="grid gap-3 sm:grid-cols-2">
             <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
               <p class="font-medium text-ink">Content</p>
@@ -108,7 +111,7 @@
             </div>
           </div>
           <div class="rounded-lg border border-info/30 bg-info-soft px-3.5 py-3">
-            <p class="flex items-start gap-2 text-[12px] leading-relaxed"><i data-lucide="info" class="mt-0.5 size-3.5 shrink-0 text-info"></i><span><span class="font-semibold text-ink">Change the seeded password immediately.</span> The install database ships with a known administrator password. Update it under Administrators before exposing the site.</span></p>
+            <p class="flex items-start gap-2 text-[12px] leading-relaxed"><i data-lucide="info" class="mt-0.5 size-3.5 shrink-0 text-info"></i><span><span class="font-semibold text-ink">The installer replaces the bundled administrator.</span> The account you create in the web installer becomes the only super administrator. If you imported the database by hand, change the seeded password immediately under Administrators.</span></p>
           </div>
         </div>
       </section>

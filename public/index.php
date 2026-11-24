@@ -10,12 +10,18 @@ if (file_exists($maintenance = __DIR__.'/../storage/framework/maintenance.php'))
     require $maintenance;
 }
 
-// Zero-terminal bootstrap: creates .env/APP_KEY, copies the bundled SQLite
-// database and creates storage folders on first request. No-op afterwards.
+// Zero-terminal bootstrap: creates runtime folders on first request. No-op
+// afterwards. Fresh uploads are sent to the guided web installer.
 require __DIR__.'/../bootstrap/installer.php';
 
 if (function_exists('mira_bootstrap_install')) {
     mira_bootstrap_install();
+}
+
+// Redirect a fresh upload to the installer before Laravel boots (no APP_KEY
+// or database is available yet).
+if (function_exists('mira_redirect_to_installer')) {
+    mira_redirect_to_installer();
 }
 
 // Register the Composer autoloader...

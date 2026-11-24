@@ -13,7 +13,7 @@
           <p class="mt-1.5 text-[13.5px] text-muted">Project-scoped credentials for server and browser integrations.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <a href="../{{ page_url('docs') }}#authentication" class="btn btn-secondary btn-sm"><i data-lucide="book-open" class="size-[15px]"></i>Authentication guide</a>
+          <a href="{{ page_url('docs') }}#authentication" class="btn btn-secondary btn-sm"><i data-lucide="book-open" class="size-[15px]"></i>Authentication guide</a>
           <button type="button" class="btn btn-primary btn-sm" data-key-create><i data-lucide="plus" class="size-[15px]"></i>Create key</button>
         </div>
       </div>

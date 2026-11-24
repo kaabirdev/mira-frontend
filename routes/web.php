@@ -20,8 +20,10 @@ use Illuminate\Support\Facades\Route;
 | these routes invisible on every other host.
 |
 */
-$adminHost = (string) config('mira.admin_host');
-
+$adminHost = strtolower(trim((string) config('mira.admin_host')));
+$appHost = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
+$adminOnPath = $adminHost === '' || $adminHost === $appHost;
+$adminPath = trim((string) config('mira.admin_path', 'admin'), '/');
 /*
  * Search engine files must answer on every host, including the admin host.
  * They are registered before the host-scoped groups so the admin catch-all
@@ -30,10 +32,7 @@ $adminHost = (string) config('mira.admin_host');
 Route::get('/sitemap.xml', [SiteController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SiteController::class, 'robots'])->name('robots');
 
-Route::domain($adminHost)
-    ->middleware(['admin.host', 'admin.ip'])
-    ->name('admin.')
-    ->group(function () {
+$adminRoutes = function () {
         Route::get('/login', [Admin\AuthController::class, 'showLogin'])->name('login');
         Route::post('/login', [Admin\AuthController::class, 'login'])->middleware('throttle:10,1')->name('login.attempt');
         Route::post('/logout', [Admin\AuthController::class, 'logout'])->middleware('auth:admin')->name('logout');
@@ -104,6 +103,8 @@ Route::domain($adminHost)
                 Route::delete('/admins/{admin}', [Admin\AdminUserController::class, 'destroy'])->name('admins.destroy');
 
                 Route::post('/backups/reset', [Admin\BackupController::class, 'reset'])->name('backups.reset');
+
+                Route::get('/developer-guide', [Admin\DocsController::class, 'developerGuide'])->name('developer-guide');
             });
 
             Route::get('/audit', [Admin\AuditController::class, 'index'])->name('audit.index');
@@ -114,7 +115,21 @@ Route::domain($adminHost)
          * routes. Answer them here so the two route sets stay isolated.
          */
         Route::any('/{path}', fn () => abort(404))->where('path', '.*');
-    });
+};
+
+if ($adminOnPath) {
+    // Single-host install (localhost, an IP address or ADMIN_HOST matching the
+    // public host): mount the panel at /admin instead of a dedicated domain.
+    Route::prefix($adminPath === '' ? 'admin' : $adminPath)
+        ->middleware(['admin.ip'])
+        ->name('admin.')
+        ->group($adminRoutes);
+} else {
+    Route::domain($adminHost)
+        ->middleware(['admin.host', 'admin.ip'])
+        ->name('admin.')
+        ->group($adminRoutes);
+}
 
 /*
 |--------------------------------------------------------------------------

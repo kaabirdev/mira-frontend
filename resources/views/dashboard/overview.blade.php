@@ -189,7 +189,7 @@
               <li class="flex gap-2.5 text-[12.5px] text-sub"><span class="grid size-5 shrink-0 place-items-center rounded-md bg-primary-soft font-mono text-[10px] font-semibold text-link">3</span><span>POST to <code class="inline-code">/v1/notifications</code></span></li>
             </ol>
             <div class="mt-5 flex flex-wrap gap-2">
-              <a href="../{{ page_url('docs') }}" class="btn btn-secondary btn-sm">Read the docs</a>
+              <a href="{{ page_url('docs') }}" class="btn btn-secondary btn-sm">Read the docs</a>
               <a href="{{ route('dashboard.keys') }}" class="btn btn-ghost btn-sm">Manage API keys<i data-lucide="arrow-right" class="size-3.5"></i></a>
             </div>
           </div>

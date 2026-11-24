@@ -19,6 +19,6 @@
     <button type="button" class="btn btn-ghost btn-icon" data-admin-theme aria-label="Cycle color theme">
       <i data-lucide="sun-moon" class="size-[18px]"></i>
     </button>
-    <span class="hidden rounded-md border border-line px-2 py-1 font-mono text-[10px] text-muted md:inline-flex" title="Admin host">{{ config('mira.admin_host') }}</span>
+    <span class="hidden rounded-md border border-line px-2 py-1 font-mono text-[10px] text-muted md:inline-flex" title="Admin access">{{ config('mira.admin_host') !== '' ? config('mira.admin_host') : '/'.config('mira.admin_path') }}</span>
   </div>
 </header>

@@ -13,7 +13,7 @@
           <p class="mt-1.5 text-[13.5px] text-muted">One notification to 100 subscribers consumes 100 delivery units &mdash; not one request.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <a href="../{{ page_url('docs') }}#quotas" class="btn btn-secondary btn-sm"><i data-lucide="book-open" class="size-[15px]"></i>Quota docs</a>
+          <a href="{{ page_url('docs') }}#quotas" class="btn btn-secondary btn-sm"><i data-lucide="book-open" class="size-[15px]"></i>Quota docs</a>
           <button type="button" class="btn btn-primary btn-sm" data-upgrade-open><i data-lucide="zap" class="size-[15px]"></i>Upgrade plan</button>
         </div>
       </div>

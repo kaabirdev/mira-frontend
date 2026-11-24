@@ -5,7 +5,7 @@
     <div>
       <div class="flex flex-wrap items-center gap-2.5">
         <h1 class="text-[24px] font-semibold leading-tight tracking-[-0.03em]">Content dashboard</h1>
-        <span class="badge badge-success"><span class="dot"></span>Admin host secured</span>
+        <span class="badge badge-success"><span class="dot"></span>{{ config('mira.admin_host') !== '' ? 'Admin host secured' : 'Admin path secured' }}</span>
       </div>
       <p class="mt-1.5 text-[13.5px] text-muted">Pages, SEO health and recent changes across the public site.</p>
     </div>

@@ -149,6 +149,19 @@ class PlatformFeaturesTest extends TestCase
             ->assertSee('Webhooks');
     }
 
+    public function test_login_pages_do_not_print_seeded_credentials(): void
+    {
+        $this->get('http://mira.localhost/login')
+            ->assertOk()
+            ->assertDontSee('kabir@acme.dev')
+            ->assertDontSee('Admin!Mira2026');
+
+        $this->get('http://admin.mira.localhost/login')
+            ->assertOk()
+            ->assertDontSee('admin@mira.local')
+            ->assertDontSee('Admin!Mira2026');
+    }
+
     public function test_admin_guide_lists_settings_and_update_instructions(): void
     {
         $admin = Admin::query()->firstOrFail();
@@ -160,6 +173,20 @@ class PlatformFeaturesTest extends TestCase
             ->assertSee('Settings reference')
             ->assertSee('Pushing an update')
             ->assertSee('Google client ID');
+    }
+
+    public function test_developer_guide_is_available_to_super_admins(): void
+    {
+        $admin = Admin::query()->firstOrFail();
+        $this->actingAs($admin, 'admin');
+
+        $this->get('http://admin.mira.localhost/developer-guide')
+            ->assertOk()
+            ->assertSee('Developer guide')
+            ->assertSee('The web installer')
+            ->assertSee('Shared hosting')
+            ->assertSee('api.')
+            ->assertSee('Troubleshooting');
     }
 
     public function test_super_admin_can_reset_the_database_and_keep_admin_account(): void

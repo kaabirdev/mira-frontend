@@ -18,7 +18,7 @@
 
   <section class="container-page py-12 sm:py-16">
     <div class="prose-mira max-w-3xl">
-      {!! $page->content !!}
+      {!! mira_content_urls($page->content) !!}
     </div>
 
     <div class="mt-12 flex flex-wrap items-center gap-3 border-t border-line pt-8">

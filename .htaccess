@@ -26,7 +26,14 @@ DirectorySlash Off
     RewriteCond %{THE_REQUEST} \s/+index\.php[\s?] [NC]
     RewriteRule ^ / [R=301,L]
 
-    # Serve real files from public/ (assets, fonts, favicon).
+    # Guided web installer. Its directory is deleted after a successful
+    # installation, so this rule becomes inert afterwards.
+    RewriteCond %{REQUEST_URI} !/install/index\.php$ [NC]
+    RewriteRule ^install(?:/.*)?$ install/index.php [L]
+
+    # Serve real files from public/ (assets, fonts, favicon). This fast path
+    # covers a domain-root document root; subdirectory installs fall through
+    # to index.php, which streams the file from public/.
     RewriteCond %{DOCUMENT_ROOT}/public/$1 -f [NC]
     RewriteRule ^(.+)$ public/$1 [L,NC]
 
