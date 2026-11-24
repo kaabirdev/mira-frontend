@@ -181,29 +181,57 @@
             <div class="rounded-lg border border-line p-4">
               <p class="font-semibold text-ink">Google</p>
               <ol class="mt-2 list-decimal space-y-1.5 pl-5 text-[12px]">
-                <li>Create an OAuth 2.0 Client ID (Web application) in Google Cloud Console.</li>
-                <li>Add the authorized redirect URI below.</li>
-                <li>Paste the client ID and secret into Settings → OAuth.</li>
+                <li>Create an OAuth 2.0 Client ID of type <span class="font-medium text-ink">Web application</span> in Google Cloud Console.</li>
+                <li>Add the authorized redirect URI below. It must match scheme, host, port and path exactly.</li>
+                <li>Paste the <span class="font-medium text-ink">Client ID</span> (ends with <code class="inline-code">.apps.googleusercontent.com</code>) and <span class="font-medium text-ink">Client secret</span> (starts with <code class="inline-code">GOCSPX-</code>) into Settings → OAuth.</li>
                 <li>Enable “Google sign-in” and save the group.</li>
               </ol>
               <p class="mt-3 text-[10px] font-semibold uppercase tracking-wider text-muted">Redirect URI</p>
-              <p class="mt-1 break-all rounded-md bg-sunken/60 px-2 py-1.5 font-mono text-[10.5px] text-ink">{{ $publicUrl }}/auth/google/callback</p>
+              <div class="mt-1 flex items-start gap-2">
+                <code id="docs-google-callback" class="inline-code min-w-0 flex-1 break-all">{{ $publicUrl }}/auth/google/callback</code>
+                <button type="button" class="btn btn-ghost btn-icon !size-7 shrink-0" data-copy-target="#docs-google-callback" aria-label="Copy Google callback URL"><i data-lucide="copy" class="size-3.5"></i></button>
+              </div>
+              <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" class="link mt-2 inline-block text-[12px]">Open Google credentials</a>
             </div>
             <div class="rounded-lg border border-line p-4">
               <p class="font-semibold text-ink">GitHub</p>
               <ol class="mt-2 list-decimal space-y-1.5 pl-5 text-[12px]">
                 <li>Create an OAuth App under GitHub → Settings → Developer settings.</li>
-                <li>Set the authorization callback URL below.</li>
-                <li>Paste the client ID and secret into Settings → OAuth.</li>
+                <li>Set the authorization callback URL below exactly.</li>
+                <li>Paste the client ID and client secret into Settings → OAuth.</li>
                 <li>Enable “GitHub sign-in” and save the group.</li>
               </ol>
               <p class="mt-3 text-[10px] font-semibold uppercase tracking-wider text-muted">Callback URL</p>
-              <p class="mt-1 break-all rounded-md bg-sunken/60 px-2 py-1.5 font-mono text-[10.5px] text-ink">{{ $publicUrl }}/auth/github/callback</p>
+              <div class="mt-1 flex items-start gap-2">
+                <code id="docs-github-callback" class="inline-code min-w-0 flex-1 break-all">{{ $publicUrl }}/auth/github/callback</code>
+                <button type="button" class="btn btn-ghost btn-icon !size-7 shrink-0" data-copy-target="#docs-github-callback" aria-label="Copy GitHub callback URL"><i data-lucide="copy" class="size-3.5"></i></button>
+              </div>
+              <a href="https://github.com/settings/developers" target="_blank" rel="noopener" class="link mt-2 inline-block text-[12px]">Open GitHub OAuth Apps</a>
             </div>
           </div>
+
+          <div class="rounded-lg border border-warning/30 bg-warning-soft px-3.5 py-3 text-[12px] leading-relaxed">
+            <p class="flex items-start gap-2"><i data-lucide="triangle-alert" class="mt-0.5 size-3.5 shrink-0 text-warning"></i><span><span class="font-semibold text-ink">Local testing.</span> Google only accepts plain HTTP for <code class="inline-code">localhost</code> and <code class="inline-code">127.0.0.1</code>. A custom name such as <code class="inline-code">mira.localhost</code> or <code class="inline-code">mira.test</code> is rejected by Google. Browse Mira at <code class="inline-code">http://localhost/mira</code> (or <code class="inline-code">http://127.0.0.1/mira</code>), set <code class="inline-code">APP_URL</code> to that same URL, and register that exact callback. GitHub accepts custom local hosts but still needs an exact callback match.</span></p>
+          </div>
+
           <div class="rounded-lg border border-line bg-sunken/40 px-3.5 py-3 text-[12px]">
-            <p><span class="font-medium text-ink">How the buttons behave.</span> “Continue with Google” and “Continue with GitHub” always appear on login and register. If a provider has no credentials or is disabled, clicking it returns a notice on the login page instead of a broken redirect or a 404.</p>
+            <p><span class="font-medium text-ink">How the buttons behave.</span> “Continue with Google” and “Continue with GitHub” always appear on login and register. If a provider has no credentials or is disabled, clicking it returns a notice on the login page instead of a broken redirect or a 404. Mira also checks the credential shape and the callback host before contacting the provider, so obvious copy/paste mistakes produce a readable message.</p>
             <p class="mt-2"><span class="font-medium text-ink">Environment fallback.</span> <code class="inline-code">GOOGLE_CLIENT_ID</code>, <code class="inline-code">GOOGLE_CLIENT_SECRET</code>, <code class="inline-code">GITHUB_CLIENT_ID</code> and <code class="inline-code">GITHUB_CLIENT_SECRET</code> are used only when the matching database values are empty. Values saved in the admin panel always win.</p>
+          </div>
+
+          <div class="overflow-x-auto">
+            <p class="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted">Common provider errors</p>
+            <table class="w-full text-left text-[12px]">
+              <thead class="border-b border-line text-[10px] uppercase tracking-[0.1em] text-muted">
+                <tr><th class="py-2 pr-3">Error</th><th class="py-2 pr-3">Usually means</th><th class="py-2">Fix</th></tr>
+              </thead>
+              <tbody class="divide-y divide-line">
+                <tr><td class="py-2 pr-3 font-mono text-[10.5px] text-ink">invalid_client</td><td class="py-2 pr-3">The client ID is wrong, often because the secret was pasted into the ID field.</td><td class="py-2">Google IDs end with <code class="inline-code">.apps.googleusercontent.com</code>; secrets start with <code class="inline-code">GOCSPX-</code>.</td></tr>
+                <tr><td class="py-2 pr-3 font-mono text-[10.5px] text-ink">redirect_uri_mismatch</td><td class="py-2 pr-3">The callback in the provider console differs from the callback above.</td><td class="py-2">Match scheme, host, port and path exactly. Use the copy button.</td></tr>
+                <tr><td class="py-2 pr-3 font-mono text-[10.5px] text-ink">invalid_request</td><td class="py-2 pr-3">Google rejected a non-public host such as <code class="inline-code">mira.localhost</code> or <code class="inline-code">mira.test</code>.</td><td class="py-2">Use <code class="inline-code">localhost</code> / <code class="inline-code">127.0.0.1</code> locally, or a real HTTPS domain.</td></tr>
+                <tr><td class="py-2 pr-3 font-mono text-[10.5px] text-ink">Not configured yet</td><td class="py-2 pr-3">The client ID or secret is missing, or the provider is switched off.</td><td class="py-2">Save both values and enable the provider.</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </section>

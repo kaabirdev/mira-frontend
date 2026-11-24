@@ -110,8 +110,8 @@ class PlatformFeaturesTest extends TestCase
             ->assertRedirect('http://mira.localhost/login')
             ->assertSessionHas('social_error');
 
-        Settings::set('oauth.google.client_id', 'test-client-id');
-        Settings::set('oauth.google.client_secret', 'test-client-secret');
+        Settings::set('oauth.google.client_id', '1029384756-example.apps.googleusercontent.com');
+        Settings::set('oauth.google.client_secret', 'GOCSPX-example-secret');
         Settings::set('oauth.google.enabled', '1');
         Settings::flush();
 
@@ -119,9 +119,72 @@ class PlatformFeaturesTest extends TestCase
             ->assertOk()
             ->assertSee('Continue with Google');
 
-        $redirect = $this->get('http://mira.localhost/auth/google/redirect');
+        $redirect = $this->get('http://localhost/auth/google/redirect');
         $redirect->assertRedirect();
         $this->assertStringContainsString('accounts.google.com', (string) $redirect->headers->get('Location'));
+    }
+
+    public function test_social_login_rejects_swapped_google_credentials_before_redirecting(): void
+    {
+        Settings::set('oauth.google.client_id', 'GOCSPX-example-secret');
+        Settings::set('oauth.google.client_secret', 'GOCSPX-example-secret');
+        Settings::set('oauth.google.enabled', '1');
+        Settings::flush();
+
+        $this->get('http://mira.localhost/auth/google/redirect')
+            ->assertRedirect('http://mira.localhost/login')
+            ->assertSessionHas('social_error', fn (string $message) => str_contains($message, 'identical'));
+    }
+
+    public function test_social_login_rejects_custom_localhost_for_google(): void
+    {
+        Settings::set('oauth.google.client_id', '1029384756-example.apps.googleusercontent.com');
+        Settings::set('oauth.google.client_secret', 'GOCSPX-example-secret');
+        Settings::set('oauth.google.enabled', '1');
+        Settings::flush();
+
+        $this->get('http://mira.localhost/auth/google/redirect')
+            ->assertRedirect('http://mira.localhost/login')
+            ->assertSessionHas('social_error', fn (string $message) => str_contains($message, 'mira.localhost'));
+    }
+
+    public function test_oauth_settings_reject_a_secret_in_the_client_id_field(): void
+    {
+        $admin = Admin::query()->firstOrFail();
+        $this->actingAs($admin, 'admin');
+
+        $this->from('http://admin.mira.localhost/settings?group=oauth')
+            ->post('http://admin.mira.localhost/settings', [
+                '__group' => 'oauth',
+                'settings' => [
+                    'oauth.google.client_id' => 'GOCSPX-copied-into-the-wrong-field',
+                    'oauth.google.client_secret' => '',
+                    'oauth.google.enabled' => '1',
+                ],
+            ])
+            ->assertRedirect('http://admin.mira.localhost/settings?group=oauth')
+            ->assertSessionHasErrors('settings.oauth.google.client_id');
+
+        $this->assertSame('', (string) mira_setting('oauth.google.client_id'));
+    }
+
+    public function test_oauth_settings_page_shows_the_exact_callback_and_detects_mistakes(): void
+    {
+        Settings::set('oauth.google.client_id', 'GOCSPX-copied-into-the-wrong-field');
+        Settings::set('oauth.google.client_secret', 'GOCSPX-example-secret');
+        Settings::set('oauth.google.enabled', '1');
+        Settings::flush();
+
+        $admin = Admin::query()->firstOrFail();
+        $this->actingAs($admin, 'admin');
+
+        $this->get('http://admin.mira.localhost/settings?group=oauth')
+            ->assertOk()
+            ->assertSee('http://mira.localhost/auth/google/callback')
+            ->assertSee('http://mira.localhost/auth/github/callback')
+            ->assertSee('This is a Google client secret')
+            ->assertSee('Testing on localhost')
+            ->assertSee('invalid_client');
     }
 
     public function test_sitemap_and_robots_answer_on_public_and_admin_hosts(): void
@@ -172,7 +235,9 @@ class PlatformFeaturesTest extends TestCase
             ->assertSee('Admin guide')
             ->assertSee('Settings reference')
             ->assertSee('Pushing an update')
-            ->assertSee('Google client ID');
+            ->assertSee('Google client ID')
+            ->assertSee('apps.googleusercontent.com')
+            ->assertSee('invalid_client');
     }
 
     public function test_developer_guide_is_available_to_super_admins(): void
@@ -185,6 +250,8 @@ class PlatformFeaturesTest extends TestCase
             ->assertSee('Developer guide')
             ->assertSee('The web installer')
             ->assertSee('Shared hosting')
+            ->assertSee('OAuth and social login')
+            ->assertSee('Taking')
             ->assertSee('api.')
             ->assertSee('Troubleshooting');
     }

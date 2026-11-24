@@ -47,6 +47,7 @@
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#shared">Shared hosting</a>
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#domains">Domains &amp; DNS</a>
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#ssl">HTTPS</a>
+          <a class="sidebar-link !py-1.5 !text-[12px]" href="#oauth">OAuth &amp; social login</a>
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#api">api. subdomain</a>
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#cron">Cron</a>
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#updates">Updates</a>
@@ -219,6 +220,20 @@ APP_URL=https://example.com
 ADMIN_HOST=
 ADMIN_PATH=admin</pre>
           <p class="text-[12px] text-muted">Changing <code class="inline-code">ADMIN_HOST</code> changes which hostname answers admin routes. Clear the config cache after editing <code class="inline-code">.env</code> if the panel reports 404: <code class="inline-code">php artisan optimize:clear</code>.</p>
+
+          <div class="rounded-lg border border-line bg-sunken/40 p-3.5 text-[12px]">
+            @php($liveAdminHost = $adminHost !== '' ? $adminHost : 'admin.'.($publicHost ?: 'example.com'))
+            <p class="font-medium text-ink">Taking {{ $liveAdminHost }} live</p>
+            <ol class="mt-1 list-decimal space-y-1 pl-4">
+              <li>Create the DNS record for <code class="inline-code">{{ $liveAdminHost }}</code> pointing at the same server as the public site (A/AAAA, or CNAME).</li>
+              <li>Add a vhost/server block with the same <code class="inline-code">public/</code> document root and <code class="inline-code">ServerName {{ $liveAdminHost }}</code>.</li>
+              <li>Include the admin hostname on the TLS certificate (a wildcard certificate is easiest), then enable HTTPS.</li>
+              <li>Set <code class="inline-code">APP_URL=https://{{ $publicHost ?: 'example.com' }}</code> and <code class="inline-code">ADMIN_HOST={{ $liveAdminHost }}</code>, then run <code class="inline-code">php artisan optimize:clear</code>.</li>
+              <li>Open <code class="inline-code">https://{{ $liveAdminHost }}/login</code>. The public host should return 404 for the same admin path, which confirms isolation.</li>
+            </ol>
+            <p class="mt-2 text-[11px] text-muted">If your host cannot create subdomains, use single-host mode instead: <code class="inline-code">ADMIN_HOST=</code> and <code class="inline-code">ADMIN_PATH=admin</code>. The panel then answers at <code class="inline-code">{{ $publicUrl }}/admin</code> with the same guard, timeout and IP allowlist.</p>
+          </div>
+
           <details class="rounded-lg border border-line bg-sunken/30 p-3">
             <summary class="cursor-pointer text-[12.5px] font-semibold text-ink">Local hosts-file testing without DNS</summary>
             <p class="mt-2">On a developer machine, map the production-style names to loopback before changing <code class="inline-code">ADMIN_HOST</code>:</p>
@@ -249,6 +264,34 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]</pre>
         </div>
       </section>
 
+      <section id="oauth" class="card scroll-mt-24">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">OAuth and social login</h2>
+            <p class="card-sub">Configure Google and GitHub from the admin panel, then register the exact callback.</p>
+          </div>
+        </div>
+        <div class="card-body space-y-4 text-[13px] leading-relaxed text-sub">
+          <p>Open <a class="link" href="{{ route('admin.settings.index', ['group' => 'oauth']) }}">Settings → OAuth</a>. The page shows the exact callback URL, the current status and a copy button for each provider. Database values override the <code class="inline-code">GOOGLE_*</code> / <code class="inline-code">GITHUB_*</code> environment fallback, and no restart is needed.</p>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
+              <p class="font-medium text-ink">Google callback</p>
+              <p class="mt-1 break-all font-mono text-[10.5px] text-ink">{{ $publicUrl }}/auth/google/callback</p>
+              <p class="mt-2 text-[12px]">Client ID ends with <code class="inline-code">.apps.googleusercontent.com</code>. Client secret starts with <code class="inline-code">GOCSPX-</code>.</p>
+            </div>
+            <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
+              <p class="font-medium text-ink">GitHub callback</p>
+              <p class="mt-1 break-all font-mono text-[10.5px] text-ink">{{ $publicUrl }}/auth/github/callback</p>
+              <p class="mt-2 text-[12px]">Create the OAuth App under GitHub → Settings → Developer settings. Homepage URL is the public site.</p>
+            </div>
+          </div>
+          <div class="rounded-lg border border-warning/30 bg-warning-soft px-3.5 py-3 text-[12px] leading-relaxed">
+            <p class="flex items-start gap-2"><i data-lucide="triangle-alert" class="mt-0.5 size-3.5 shrink-0 text-warning"></i><span><span class="font-semibold text-ink">Google and local hostnames.</span> Google only accepts plain HTTP for <code class="inline-code">localhost</code> and <code class="inline-code">127.0.0.1</code>. A custom name such as <code class="inline-code">mira.localhost</code> or <code class="inline-code">mira.test</code> produces an <code class="inline-code">invalid_request</code> at Google. For local OAuth, browse <code class="inline-code">http://localhost/mira</code> (or <code class="inline-code">http://127.0.0.1/mira</code>), set <code class="inline-code">APP_URL</code> to that exact URL, and register that callback. GitHub accepts custom local hosts but still requires an exact match.</span></p>
+          </div>
+          <p>The most common failures are <code class="inline-code">invalid_client</code> (the secret was pasted into the client ID field), <code class="inline-code">redirect_uri_mismatch</code> (scheme, host, port or path differs), and <code class="inline-code">invalid_request</code> for a <code class="inline-code">.localhost</code> or <code class="inline-code">.test</code> host. The full error table is in <a class="link" href="{{ route('admin.docs.index') }}#oauth">Admin guide → Google &amp; GitHub sign-in</a>.</p>
+        </div>
+      </section>
+
       <section id="api" class="card scroll-mt-24">
         <div class="card-header">
           <div>
@@ -257,16 +300,17 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]</pre>
           </div>
         </div>
         <div class="card-body space-y-4 text-[13px] leading-relaxed text-sub">
-          <p>Point the <code class="inline-code">api.</code> hostname at the same document root. The API routes are registered under <code class="inline-code">/v1</code> for every public host, so <code class="inline-code">https://api.example.com/v1</code> works as soon as DNS and the vhost exist. The admin host stays excluded.</p>
+          <p>There is no separate API admin panel. API keys, usage, webhooks and the API reference live in the customer dashboard on the public site. The <code class="inline-code">api.</code> hostname is an optional alias for the same <code class="inline-code">/v1</code> routes, so developers can use <code class="inline-code">https://api.example.com/v1</code> instead of a path on the marketing domain.</p>
+          <p>The API routes are registered under <code class="inline-code">/v1</code> for every public host. Point the <code class="inline-code">api.</code> hostname at the same document root and it works as soon as DNS and the vhost exist. The admin host stays excluded.</p>
           <ol class="list-decimal space-y-1 pl-5">
             <li>Create the DNS record: <code class="inline-code">api</code> → same A/CNAME as the public site.</li>
             <li>Add the hostname to the certificate (or issue a wildcard).</li>
             <li>Add a vhost/server block with the same <code class="inline-code">public/</code> document root.</li>
             <li>In <span class="font-semibold text-ink">Admin → Settings → Developers</span>, set <span class="font-semibold text-ink">API base URL</span> to <code class="inline-code">https://api.example.com/v1</code>.</li>
-            <li>Smoke test: <code class="inline-code">curl https://api.example.com/v1/health</code>.</li>
+            <li>Smoke test: <code class="inline-code">curl https://api.example.com/v1/health</code>. The same endpoint must keep working at <code class="inline-code">{{ $publicUrl }}/v1/health</code>.</li>
           </ol>
           <div class="rounded-lg border border-info/30 bg-info-soft px-3.5 py-3 text-[12px] leading-relaxed">
-            <p class="flex items-start gap-2"><i data-lucide="info" class="mt-0.5 size-3.5 shrink-0 text-info"></i><span>The browser dashboard calls the API through the app URL, not the public API base. Changing this setting only updates documentation, code samples and the public API identity.</span></p>
+            <p class="flex items-start gap-2"><i data-lucide="info" class="mt-0.5 size-3.5 shrink-0 text-info"></i><span>The browser dashboard calls the API through the app URL, not the public API base. Changing this setting only updates documentation, code samples and the public API identity. You do not need <code class="inline-code">api.</code> to use the API; it is a convenience hostname.</span></p>
           </div>
         </div>
       </section>
@@ -329,7 +373,9 @@ php artisan up</pre>
                 ['Admin URL returns 404', 'ADMIN_HOST must exactly match the hostname in the browser, including www. In single-host mode leave ADMIN_HOST empty and use /admin. Clear the config cache after editing .env.'],
                 ['Redirect loop back to /install/', 'The lock file is missing or storage/ is not writable. Confirm storage/installed.lock exists. If an .env and database are present the app recreates the lock automatically; if storage/install-in-progress exists from a failed attempt, fix the reported problem and submit the installer again.'],
                 ['500 after upload, no styles either', 'APP_KEY is missing. Delete the incomplete .env and reopen the site so the installer can run, or run php artisan key:generate.'],
-                ['OAuth redirects to the wrong host', 'APP_URL is used for the callback. Set it to the exact public URL and add that callback in Google/GitHub.'],
+                ['OAuth redirects to the wrong host', 'The callback is generated from the public host the visitor uses. Keep APP_URL equal to the canonical public URL, register that exact callback, and do not mix localhost with 127.0.0.1.'],
+                ['Google shows invalid_client or redirect_uri_mismatch', 'The client ID and secret are swapped or the callback is not registered exactly. Google IDs end with .apps.googleusercontent.com; secrets start with GOCSPX-. Register the exact callback shown under Settings → OAuth.'],
+                ['Google shows invalid_request for mira.localhost', 'Google rejects *.localhost and *.test redirect hosts. Test OAuth at http://localhost/mira or http://127.0.0.1/mira, or use a real HTTPS domain.'],
                 ['Mixed content warnings', 'APP_URL must use https after TLS is enabled. Set SESSION_SECURE_COOKIE=true. If a proxy terminates TLS, forward X-Forwarded-Proto.'],
                 ['Cron URL returns 403/404', 'The token is wrong or the route is throttled. Rotate the token and use the exact URL shown under Cron & tasks.'],
             ] as [$problem, $fix])

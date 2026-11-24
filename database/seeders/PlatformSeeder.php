@@ -14,13 +14,13 @@ class PlatformSeeder extends Seeder
         $sort = (int) Setting::query()->max('sort');
 
         $settings = [
-            ['oauth.google.enabled', '0', 'oauth', 'boolean', 'Enable Google sign-in', 'Show "Continue with Google" on the login and register pages. Requires a client ID and secret.'],
-            ['oauth.google.client_id', '', 'oauth', 'text', 'Google client ID', 'From console.cloud.google.com. Authorized redirect URI: /auth/google/callback'],
-            ['oauth.google.client_secret', '', 'oauth', 'secret', 'Google client secret', 'Stored write-only. Leave blank to keep the current secret.'],
-            ['oauth.github.enabled', '0', 'oauth', 'boolean', 'Enable GitHub sign-in', 'Show "Continue with GitHub" on the login and register pages. Requires a client ID and secret.'],
-            ['oauth.github.client_id', '', 'oauth', 'text', 'GitHub client ID', 'From github.com/settings/developers. Callback URL: /auth/github/callback'],
+            ['oauth.google.enabled', '0', 'oauth', 'boolean', 'Enable Google sign-in', 'Show "Continue with Google" on the login and register pages. Requires a Web application client ID and secret.'],
+            ['oauth.google.client_id', '', 'oauth', 'text', 'Google client ID', 'From console.cloud.google.com. Ends with .apps.googleusercontent.com. Authorized redirect URI: APP_URL/auth/google/callback'],
+            ['oauth.google.client_secret', '', 'oauth', 'secret', 'Google client secret', 'Starts with GOCSPX-. Stored write-only. Leave blank to keep the current secret.'],
+            ['oauth.github.enabled', '0', 'oauth', 'boolean', 'Enable GitHub sign-in', 'Show "Continue with GitHub" on the login and register pages. Requires a GitHub OAuth App client ID and secret.'],
+            ['oauth.github.client_id', '', 'oauth', 'text', 'GitHub client ID', 'From github.com/settings/developers. Authorization callback URL: APP_URL/auth/github/callback'],
             ['oauth.github.client_secret', '', 'oauth', 'secret', 'GitHub client secret', 'Stored write-only. Leave blank to keep the current secret.'],
-            ['oauth.note', 'OAuth credentials here override GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET from .env.', 'oauth', 'textarea', 'OAuth notes', 'Admin-managed credentials take precedence over environment values.'],
+            ['oauth.note', 'OAuth credentials here override GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET from .env. Google only accepts plain HTTP for localhost and 127.0.0.1, not custom *.localhost names.', 'oauth', 'textarea', 'OAuth notes', 'Admin-managed credentials take precedence over environment values.'],
 
             ['cron.token', Str::random(48), 'cron', 'secret', 'Web cron token', 'Secret token used by /cron/{token}. Rotate it under Cron & tasks if it leaks.'],
             ['cron.note', 'Shared hosting: schedule GET /cron/{token} every 5 minutes from cPanel. VPS: run "php artisan schedule:run" every minute from crontab.', 'cron', 'textarea', 'Cron guidance', 'Full instructions are on the Cron & tasks page.'],

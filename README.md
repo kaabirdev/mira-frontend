@@ -131,6 +131,7 @@ panel at **Admin → Developer guide**.
 ## Social sign-in
 
 Google and GitHub are configured in **Admin → Settings → OAuth**; no restart is required.
+The settings page shows the exact callback URL, the current status and a copy button.
 Register these callback URLs with the provider:
 
 ```text
@@ -138,11 +139,25 @@ https://example.com/auth/google/callback
 https://example.com/auth/github/callback
 ```
 
+The values have distinct shapes: Google client IDs end with
+`.apps.googleusercontent.com`, Google client secrets start with `GOCSPX-`, and GitHub
+gives you a separate client ID and secret. Pasting a secret into the client ID field
+produces `invalid_client`; a callback that differs by scheme, host, port or path produces
+`redirect_uri_mismatch`.
+
+For local Google testing use `http://localhost/mira/auth/google/callback` or
+`http://127.0.0.1/mira/auth/google/callback`. Google rejects custom names such as
+`mira.localhost` and `mira.test` with `invalid_request`. Browse the same URL you register
+and keep `APP_URL` equal to it. GitHub accepts custom local hosts but still requires an
+exact callback match.
+
 Both buttons are always rendered so visitors can discover the feature. A provider only
 completes the OAuth handshake when it is enabled *and* has both a client ID and secret;
 otherwise the click returns a friendly message on the login page. `GOOGLE_*` / `GITHUB_*`
 in `.env` are a fallback for terminal-based deployments and are overridden by the admin
-values.
+values. Mira also checks the credential shape and callback host before contacting the
+provider, so common copy/paste mistakes produce a readable notice instead of a provider
+error page.
 
 The public documentation page is a CMS page. Edit its HTML under **Admin → Pages →
 Documentation**; the sidebar, mobile contents menu and filter are generated from the

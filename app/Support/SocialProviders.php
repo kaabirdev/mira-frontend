@@ -43,6 +43,79 @@ class SocialProviders
     }
 
     /**
+     * Catch the credential copy/paste mistakes that otherwise become opaque
+     * provider errors such as "invalid_client" or "redirect_uri_mismatch".
+     *
+     * @return array<string, string> field suffix => message
+     */
+    public static function credentialIssues(string $provider, string $clientId, string $clientSecret): array
+    {
+        $id = trim($clientId);
+        $secret = trim($clientSecret);
+
+        if ($id !== '' && $secret !== '' && $id === $secret) {
+            return [
+                'client_id' => 'The client ID and client secret are identical. Copy each value from its own field in the provider console.',
+            ];
+        }
+
+        $issues = [];
+
+        if ($provider === 'google') {
+            if ($id !== '' && str_starts_with($id, 'GOCSPX-')) {
+                $issues['client_id'] = 'This is a Google client secret, not a client ID. Client IDs end with .apps.googleusercontent.com.';
+            } elseif ($id !== '' && ! str_ends_with($id, '.apps.googleusercontent.com')) {
+                $issues['client_id'] = 'Google client IDs end with .apps.googleusercontent.com. Copy the Client ID from the Web application credentials, not the secret.';
+            }
+
+            if ($secret !== '' && str_ends_with($secret, '.apps.googleusercontent.com')) {
+                $issues['client_secret'] = 'This is a Google client ID, not a client secret. Client secrets start with GOCSPX-.';
+            }
+        }
+
+        if ($provider === 'github' && $id !== '' && (str_starts_with($id, 'GOCSPX-') || str_ends_with($id, '.apps.googleusercontent.com'))) {
+            $issues['client_id'] = 'This looks like a Google credential. Copy the Client ID from the GitHub OAuth App instead.';
+        }
+
+        return $issues;
+    }
+
+    /**
+     * Google rejects plain HTTP for public hosts and rejects *.localhost and
+     * *.test names entirely. Return an actionable warning before the visitor
+     * is sent to the provider, where the error page is hard to interpret.
+     */
+    public static function redirectHostWarning(string $callbackUrl, string $provider = 'google'): ?string
+    {
+        if ($provider !== 'google') {
+            return null;
+        }
+
+        $scheme = strtolower((string) parse_url($callbackUrl, PHP_URL_SCHEME));
+        $host = strtolower((string) parse_url($callbackUrl, PHP_URL_HOST));
+
+        if ($host === '') {
+            return null;
+        }
+
+        $loopback = in_array($host, ['localhost', '127.0.0.1', '::1'], true);
+
+        if ($scheme === 'http' && $loopback) {
+            return null;
+        }
+
+        if (str_ends_with($host, '.localhost') || str_ends_with($host, '.test')) {
+            return 'Google does not accept '.$host.' as an OAuth redirect host. For local testing, browse the site at http://localhost or http://127.0.0.1, set APP_URL to that exact URL, and register the matching callback.';
+        }
+
+        if ($scheme === 'http') {
+            return 'Google requires HTTPS for public redirect hosts. This callback uses http://'.$host.'. Enable HTTPS or test locally on http://localhost / http://127.0.0.1.';
+        }
+
+        return null;
+    }
+
+    /**
      * Every supported provider, keyed by slug.
      *
      * The sign-in buttons are always rendered so visitors can discover the

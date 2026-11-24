@@ -136,6 +136,20 @@ class SocialiteController extends Controller
             );
         }
 
+        $credentials = SocialProviders::credentials($provider);
+        $issues = SocialProviders::credentialIssues($provider, $credentials['client_id'], $credentials['client_secret']);
+
+        if ($issues !== []) {
+            return redirect()->route('login')->with(
+                'social_error',
+                $label.' sign-in is misconfigured: '.array_values($issues)[0].' Fix it in Admin → Settings → OAuth.'
+            );
+        }
+
+        if ($warning = SocialProviders::redirectHostWarning($credentials['redirect'], $provider)) {
+            return redirect()->route('login')->with('social_error', $warning);
+        }
+
         SocialProviders::apply($provider);
 
         return null;

@@ -117,10 +117,31 @@ https://example.com/auth/google/callback
 https://example.com/auth/github/callback
 ```
 
-For local development use `http://mira.localhost/auth/google/callback` and the equivalent
-GitHub URL. Both buttons always render on login and register. A provider only completes the
-handshake when it is enabled and both credentials exist; otherwise the click returns to the
-login page with a friendly notice instead of a 404.
+The two fields have different shapes:
+
+- Google **Client ID**: ends with `.apps.googleusercontent.com`.
+- Google **Client secret**: starts with `GOCSPX-` (Google shows it only once).
+- GitHub **Client ID** and **Client secret**: copy each from the OAuth App page.
+
+A secret pasted into the client ID field produces Google `invalid_client`; a mismatched
+callback produces `redirect_uri_mismatch`. The settings page prints the exact callback URL
+and warns before the handshake when it can detect one of these mistakes.
+
+For local Google testing use the literal loopback names, not a custom `.localhost` or
+`.test` host:
+
+```text
+http://localhost/mira/auth/google/callback
+http://127.0.0.1/mira/auth/google/callback
+```
+
+Google rejects `http://mira.localhost/...` with `invalid_request` because `.localhost`
+subdomains are not public suffixes. Browse Mira at the same URL you register and set
+`APP_URL` to it. GitHub accepts custom local hosts, but its callback must still match
+exactly. Both buttons always render on login and register. A provider only completes the
+handshake when it is enabled and both credentials exist; otherwise the click returns to
+the login page with a friendly notice instead of a 404. Mira also checks the credential
+shape and callback host before contacting the provider.
 
 ### MySQL instead of SQLite
 
@@ -295,6 +316,33 @@ settings and the audit log. New customers can self-register on the public site.
 13. Add the scheduler (`schedule:run` or the web cron URL) and confirm a run appears under
     **Admin → Cron & tasks**.
 14. Review `docs/security.md` before going live.
+
+### Taking the admin panel live on admin.example.com
+
+1. Create a DNS A/AAAA (or CNAME) record for `admin.example.com` pointing at the same
+   server as the public site.
+2. Add a vhost/server block with `ServerName admin.example.com` and the same `public/`
+   document root. Include the name on the TLS certificate (a wildcard is easiest).
+3. Set `APP_URL=https://example.com` and `ADMIN_HOST=admin.example.com` in `.env`, then
+   run `php artisan optimize:clear`.
+4. Open `https://admin.example.com/login`. Requesting `/admin` on the public host should
+   return 404, which confirms the host isolation.
+5. If the host cannot create subdomains, leave `ADMIN_HOST=` empty and use
+   `https://example.com/admin` instead. The guard, idle timeout and `ADMIN_ALLOWED_IPS`
+   apply in both modes.
+
+### Optional api.example.com hostname
+
+The API does not have a separate admin panel. API keys, usage, webhooks and the API
+reference are in the customer dashboard on the public site. The API itself is always at
+`/v1` on every public host.
+
+1. Add `api.example.com` to DNS with the same target as the public site.
+2. Add it to the certificate and to the same `public/` vhost/server block.
+3. Set the **API base URL** to `https://api.example.com/v1` under
+   **Admin → Settings → Developers**.
+4. Confirm both `https://api.example.com/v1/health` and
+   `https://example.com/v1/health` respond.
 
 ## 8. Operations
 

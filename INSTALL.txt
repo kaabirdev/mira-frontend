@@ -93,6 +93,22 @@ Dedicated host (strongest, recommended for real domains):
 Create the admin subdomain in your hosting panel (or DNS) and point it at the same
 document root. The public site returns 404 for admin routes on the main host.
 
+Live checklist for admin.your-domain.com:
+  1. DNS: A/AAAA (or CNAME) for admin.your-domain.com -> same server as the public site.
+  2. Web server: vhost/server block with the same public/ document root.
+  3. TLS: include admin.your-domain.com on the certificate (wildcard is easiest).
+  4. .env: APP_URL=https://your-domain.com and ADMIN_HOST=admin.your-domain.com.
+  5. Clear config cache, then open https://admin.your-domain.com/login.
+
+Optional API hostname (there is no separate API admin panel):
+  - The API is always at /v1 on the public host. API keys, usage and webhooks live in
+    the customer dashboard on the public site.
+  - To offer https://api.your-domain.com/v1, add that DNS name, certificate and vhost
+    with the same public/ document root, then set Settings -> Developers -> API base URL
+    to https://api.your-domain.com/v1.
+  - Verify both https://api.your-domain.com/v1/health and
+    https://your-domain.com/v1/health.
+
 Single host (works everywhere, including shared hosts without subdomains):
 
     APP_URL=https://your-domain.com
@@ -195,6 +211,19 @@ Login redirect loop:
 Social button missing:
   - enable the provider under Settings -> OAuth and provide both client ID and secret
   - register the callback URL /auth/google/callback or /auth/github/callback
+
+Google error "invalid_client":
+  - the client ID and secret are swapped, or the secret was pasted into both fields
+  - client IDs end with .apps.googleusercontent.com; secrets start with GOCSPX-
+
+Google error "redirect_uri_mismatch":
+  - the callback in Google Cloud Console must match scheme, host, port and path exactly
+  - copy the callback shown under Settings -> OAuth
+
+Google error "invalid_request" / non-public domain:
+  - Google rejects *.localhost and *.test redirect hosts
+  - test at http://localhost/mira or http://127.0.0.1/mira, or use a real HTTPS domain
+  - GitHub accepts custom local hosts but still requires an exact callback match
 
 Installer failures are appended to storage/logs/installer.log.
 

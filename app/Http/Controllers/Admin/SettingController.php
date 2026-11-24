@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Support\AuditLogger;
 use App\Support\Settings;
+use App\Support\SocialProviders;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -21,7 +22,73 @@ class SettingController extends Controller
             'groups' => $groups,
             'active' => $active,
             'settings' => $settings,
+            'publicUrl' => rtrim((string) config('app.url'), '/'),
+            'oauthProviders' => $this->oauthProviders(),
         ]);
+    }
+
+    /**
+     * Live status for the OAuth help panel: exact callback URL, whether the
+     * credentials are complete and any copy/paste mistakes we can detect.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    protected function oauthProviders(): array
+    {
+        $publicUrl = rtrim((string) config('app.url'), '/');
+        $providers = [];
+
+        foreach (SocialProviders::PROVIDERS as $provider => $meta) {
+            $credentials = SocialProviders::credentials($provider);
+            $clientId = $credentials['client_id'];
+            $secret = $credentials['client_secret'];
+            $issues = SocialProviders::credentialIssues($provider, $clientId, $secret);
+            $callback = $publicUrl.'/auth/'.$provider.'/callback';
+
+            if ($clientId === '' && $secret !== '') {
+                $issues['client_id'] = 'A client secret is stored, but the client ID is empty. Paste the client ID too.';
+            } elseif ($clientId !== '' && $secret === '') {
+                $issues['client_secret'] = 'A client ID is stored, but the client secret is empty. Paste the secret too.';
+            }
+
+            $providers[$provider] = [
+                'label' => $meta['label'],
+                'configured' => $clientId !== '' && $secret !== '',
+                'enabled' => filter_var(mira_setting("oauth.{$provider}.enabled", false), FILTER_VALIDATE_BOOL),
+                'callback' => $callback,
+                'start_url' => $publicUrl.'/auth/'.$provider.'/redirect',
+                'issues' => $issues,
+                'host_warning' => SocialProviders::redirectHostWarning($callback, $provider),
+            ];
+        }
+
+        return $providers;
+    }
+
+    /**
+     * Validate only the OAuth fields that were submitted. Leaving a secret
+     * blank keeps the stored value, so an administrator can still disable a
+     * provider without re-entering credentials.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, string>
+     */
+    protected function oauthErrors(array $values): array
+    {
+        $errors = [];
+
+        foreach (array_keys(SocialProviders::PROVIDERS) as $provider) {
+            $idKey = "oauth.{$provider}.client_id";
+            $secretKey = "oauth.{$provider}.client_secret";
+            $id = array_key_exists($idKey, $values) ? trim((string) $values[$idKey]) : '';
+            $secret = array_key_exists($secretKey, $values) ? trim((string) $values[$secretKey]) : '';
+
+            foreach (SocialProviders::credentialIssues($provider, $id, $secret) as $field => $message) {
+                $errors["settings.oauth.{$provider}.{$field}"] = $message;
+            }
+        }
+
+        return $errors;
     }
 
     public function update(Request $request)
@@ -29,6 +96,14 @@ class SettingController extends Controller
         $group = (string) $request->input('__group', 'general');
         $settings = Setting::query()->where('group', $group)->get();
         $values = $request->input('settings', []);
+
+        if ($group === 'oauth') {
+            $errors = $this->oauthErrors($values);
+
+            if ($errors !== []) {
+                return back()->withErrors($errors)->withInput();
+            }
+        }
 
         foreach ($settings as $setting) {
             if ($setting->type === 'boolean') {
@@ -47,7 +122,7 @@ class SettingController extends Controller
                 if ($setting->type === 'json') {
                     $decoded = is_string($value) ? json_decode($value, true) : $value;
                     if (json_last_error() !== JSON_ERROR_NONE) {
-                        return back()->withErrors([$setting->key => 'Invalid JSON for '.$setting->label.'.'])->withInput();
+                        return back()->withErrors(['settings.'.$setting->key => 'Invalid JSON for '.$setting->label.'.'])->withInput();
                     }
                     $value = json_encode($decoded);
                 }

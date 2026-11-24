@@ -72,6 +72,99 @@
     @endif
   </form>
 
+  @if ($active === 'oauth')
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Set up Google &amp; GitHub sign-in</h2>
+          <p class="card-sub">The buttons stay visible. These credentials decide whether the handshake completes.</p>
+        </div>
+        <span class="badge badge-neutral">OAuth</span>
+      </div>
+      <div class="card-body space-y-5 text-[13px] leading-relaxed text-sub">
+        <div class="grid gap-3 sm:grid-cols-2">
+          @foreach ($oauthProviders as $provider => $oauth)
+            <div class="rounded-lg border border-line p-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="font-semibold text-ink">{{ $oauth['label'] }}</p>
+                @if ($oauth['enabled'] && $oauth['configured'])
+                  <span class="badge badge-success">Enabled</span>
+                @elseif ($oauth['configured'])
+                  <span class="badge badge-warning">Configured, switched off</span>
+                @else
+                  <span class="badge badge-neutral">Not configured</span>
+                @endif
+              </div>
+
+              <p class="mt-3 text-[10px] font-semibold uppercase tracking-wider text-muted">Callback URL</p>
+              <div class="mt-1 flex items-start gap-2">
+                <code id="oauth-callback-{{ $provider }}" class="inline-code min-w-0 flex-1 break-all">{{ $oauth['callback'] }}</code>
+                <button type="button" class="btn btn-ghost btn-icon !size-7 shrink-0" data-copy-target="#oauth-callback-{{ $provider }}" aria-label="Copy {{ $oauth['label'] }} callback URL"><i data-lucide="copy" class="size-3.5"></i></button>
+              </div>
+
+              @if ($oauth['enabled'] && $oauth['configured'] && empty($oauth['issues']) && empty($oauth['host_warning']))
+                <a href="{{ $oauth['start_url'] }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm mt-3"><i data-lucide="external-link" class="size-3.5"></i>Test {{ $oauth['label'] }} sign-in</a>
+              @endif
+
+              @foreach ($oauth['issues'] as $message)
+                <p class="mt-3 flex items-start gap-2 rounded-md border border-danger/30 bg-danger-soft px-2.5 py-2 text-[11px] leading-relaxed text-sub"><i data-lucide="circle-alert" class="mt-0.5 size-3.5 shrink-0 text-danger"></i><span>{{ $message }}</span></p>
+              @endforeach
+
+              @if ($oauth['host_warning'])
+                <p class="mt-3 flex items-start gap-2 rounded-md border border-warning/30 bg-warning-soft px-2.5 py-2 text-[11px] leading-relaxed text-sub"><i data-lucide="triangle-alert" class="mt-0.5 size-3.5 shrink-0 text-warning"></i><span>{{ $oauth['host_warning'] }}</span></p>
+              @endif
+            </div>
+          @endforeach
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-2">
+          <div class="rounded-lg border border-line p-4">
+            <p class="font-semibold text-ink">Google credentials</p>
+            <ol class="mt-2 list-decimal space-y-1.5 pl-5 text-[12px]">
+              <li>Open Google Cloud Console → APIs &amp; Services → Credentials and create an OAuth client ID of type <span class="font-medium text-ink">Web application</span>.</li>
+              <li>Under <span class="font-medium text-ink">Authorized redirect URIs</span>, add the Google callback above exactly.</li>
+              <li>Copy the <span class="font-medium text-ink">Client ID</span> (ends with <code class="inline-code">.apps.googleusercontent.com</code>) and the <span class="font-medium text-ink">Client secret</span> (starts with <code class="inline-code">GOCSPX-</code>).</li>
+              <li>Paste them into the fields above, tick <span class="font-medium text-ink">Enable Google sign-in</span>, and save.</li>
+            </ol>
+            <p class="mt-2 text-[11px] text-muted">Google can take five minutes to a few hours to accept a new redirect URI. The secret is shown only once, so copy it before closing the dialog.</p>
+            <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" class="link mt-2 inline-block text-[12px]">Open Google credentials</a>
+          </div>
+
+          <div class="rounded-lg border border-line p-4">
+            <p class="font-semibold text-ink">GitHub credentials</p>
+            <ol class="mt-2 list-decimal space-y-1.5 pl-5 text-[12px]">
+              <li>Open GitHub → Settings → Developer settings → OAuth Apps → <span class="font-medium text-ink">New OAuth App</span>.</li>
+              <li>Set <span class="font-medium text-ink">Homepage URL</span> to <code class="inline-code">{{ $publicUrl }}</code>.</li>
+              <li>Set <span class="font-medium text-ink">Authorization callback URL</span> to the GitHub callback above exactly.</li>
+              <li>Generate a client secret, paste the Client ID and secret above, tick <span class="font-medium text-ink">Enable GitHub sign-in</span>, and save.</li>
+            </ol>
+            <p class="mt-2 text-[11px] text-muted">GitHub lets you edit the callback later. If you change the hostname, update this field and the provider console together.</p>
+            <a href="https://github.com/settings/developers" target="_blank" rel="noopener" class="link mt-2 inline-block text-[12px]">Open GitHub OAuth Apps</a>
+          </div>
+        </div>
+
+        <div class="rounded-lg border border-info/30 bg-info-soft px-3.5 py-3 text-[12px] leading-relaxed">
+          <p class="flex items-start gap-2"><i data-lucide="info" class="mt-0.5 size-3.5 shrink-0 text-info"></i><span><span class="font-semibold text-ink">Testing on localhost.</span> Google only accepts plain HTTP for <code class="inline-code">localhost</code> and <code class="inline-code">127.0.0.1</code>. A custom name such as <code class="inline-code">mira.localhost</code> or <code class="inline-code">mira.test</code> is rejected by Google. For local OAuth, browse Mira at <code class="inline-code">http://localhost/mira</code> (or <code class="inline-code">http://127.0.0.1/mira</code>), set <code class="inline-code">APP_URL</code> to that same URL, then register the callback shown above. GitHub accepts custom local hosts, but its callback must match exactly too.</span></p>
+        </div>
+
+        <div class="overflow-x-auto">
+          <p class="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted">Common provider errors</p>
+          <table class="w-full text-left text-[12px]">
+            <thead class="border-b border-line text-[10px] uppercase tracking-[0.1em] text-muted">
+              <tr><th class="py-2 pr-3">Error</th><th class="py-2 pr-3">Usually means</th><th class="py-2">Fix</th></tr>
+            </thead>
+            <tbody class="divide-y divide-line">
+              <tr><td class="py-2 pr-3 font-mono text-[10.5px] text-ink">invalid_client</td><td class="py-2 pr-3">The client ID is wrong, often because the secret was pasted into the ID field.</td><td class="py-2">Google IDs end with <code class="inline-code">.apps.googleusercontent.com</code>; secrets start with <code class="inline-code">GOCSPX-</code>.</td></tr>
+              <tr><td class="py-2 pr-3 font-mono text-[10.5px] text-ink">redirect_uri_mismatch</td><td class="py-2 pr-3">The callback in the provider console differs from the one above.</td><td class="py-2">Match scheme, host, port and path exactly. Copy the URL with the button.</td></tr>
+              <tr><td class="py-2 pr-3 font-mono text-[10.5px] text-ink">invalid_request</td><td class="py-2 pr-3">Google rejected a non-public host such as <code class="inline-code">mira.localhost</code> or <code class="inline-code">mira.test</code>.</td><td class="py-2">Use <code class="inline-code">localhost</code> / <code class="inline-code">127.0.0.1</code> locally, or a real HTTPS domain.</td></tr>
+              <tr><td class="py-2 pr-3 font-mono text-[10.5px] text-ink">Not configured yet</td><td class="py-2 pr-3">The client ID or secret is missing, or the provider is switched off.</td><td class="py-2">Save both values and tick the enable box.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  @endif
+
   <details class="card">
     <summary class="flex cursor-pointer items-center gap-2 px-4 py-3.5 text-[13px] font-medium text-ink sm:px-5">
       <i data-lucide="plus" class="size-4 text-muted"></i>Add a custom setting
