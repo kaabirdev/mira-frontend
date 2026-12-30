@@ -25,10 +25,61 @@ class StripeDriver extends GatewayDriver
     public function credentialFields(): array
     {
         return [
-            ['key' => 'secret_key', 'label' => 'Secret key', 'type' => 'secret', 'required' => true, 'placeholder' => 'sk_live_... or sk_test_...', 'help' => 'Stripe Dashboard -> Developers -> API keys.'],
+            ['key' => 'secret_key', 'label' => 'Secret key', 'type' => 'secret', 'required' => true, 'placeholder' => 'sk_live_... or sk_test_...', 'help' => 'Stripe Dashboard -> Developers -> API keys. Use sk_test_... in Sandbox mode and sk_live_... in Live mode.'],
             ['key' => 'publishable_key', 'label' => 'Publishable key', 'type' => 'text', 'required' => false, 'placeholder' => 'pk_live_... or pk_test_...', 'help' => 'Optional. Stored for reference; checkout uses Stripe-hosted sessions.'],
-            ['key' => 'webhook_secret', 'label' => 'Webhook signing secret', 'type' => 'secret', 'required' => true, 'placeholder' => 'whsec_...', 'help' => 'Add the webhook URL below in Stripe and paste its signing secret.'],
+            ['key' => 'webhook_secret', 'label' => 'Webhook signing secret', 'type' => 'secret', 'required' => true, 'placeholder' => 'whsec_...', 'help' => 'Starts with whsec_. In Stripe open Developers -> Webhooks -> your endpoint -> Signing secret (or copy it from stripe listen output). Paste the secret here, not the webhook URL.'],
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $credentials
+     * @return array<int, string>
+     */
+    public function validateCredentials(array $credentials): array
+    {
+        $errors = parent::validateCredentials($credentials);
+        $live = $this->gateway->mode === 'live';
+
+        $secret = trim((string) ($credentials['secret_key'] ?? ''));
+        if ($secret !== '') {
+            if (preg_match('#^https?://#i', $secret) || str_contains($secret, '/payments/webhook/')) {
+                $errors[] = 'Stripe Secret key looks like a URL. Paste the API secret key from Stripe Dashboard -> Developers -> API keys.';
+            } elseif (! preg_match('/^(sk|rk)_(test|live)_/', $secret)) {
+                $errors[] = 'Stripe Secret key must start with sk_test_ or sk_live_ (or rk_test_/rk_live_ for a restricted key).';
+            } else {
+                $isTestKey = str_starts_with($secret, 'sk_test_') || str_starts_with($secret, 'rk_test_');
+                if ($live && $isTestKey) {
+                    $errors[] = 'Stripe Secret key is a test key but the gateway is set to Live mode.';
+                } elseif (! $live && ! $isTestKey) {
+                    $errors[] = 'Stripe Secret key is a live key but the gateway is set to Sandbox mode.';
+                }
+            }
+        }
+
+        $publishable = trim((string) ($credentials['publishable_key'] ?? ''));
+        if ($publishable !== '') {
+            if (! preg_match('/^pk_(test|live)_/', $publishable)) {
+                $errors[] = 'Stripe Publishable key must start with pk_test_ or pk_live_.';
+            } else {
+                $isTestKey = str_starts_with($publishable, 'pk_test_');
+                if ($live && $isTestKey) {
+                    $errors[] = 'Stripe Publishable key is a test key but the gateway is set to Live mode.';
+                } elseif (! $live && ! $isTestKey) {
+                    $errors[] = 'Stripe Publishable key is a live key but the gateway is set to Sandbox mode.';
+                }
+            }
+        }
+
+        $webhook = trim((string) ($credentials['webhook_secret'] ?? ''));
+        if ($webhook !== '') {
+            if (preg_match('#^https?://#i', $webhook) || str_contains($webhook, '/payments/webhook/')) {
+                $errors[] = 'Stripe Webhook signing secret looks like a URL. Copy the whsec_... signing secret from the Stripe webhook endpoint (or stripe listen) and paste that instead.';
+            } elseif (! str_starts_with($webhook, 'whsec_')) {
+                $errors[] = 'Stripe Webhook signing secret must start with whsec_.';
+            }
+        }
+
+        return $errors;
     }
 
     public function supportedCurrencies(): array
@@ -55,7 +106,9 @@ class StripeDriver extends GatewayDriver
     {
         $params = [
             'mode' => 'payment',
-            'success_url' => $this->returnUrl($payment, ['session_id' => '{CHECKOUT_SESSION_ID}']),
+            // Append the placeholder after returnUrl() so its query encoder does not
+            // turn the braces into %7B...%7D and prevent Stripe from substituting it.
+            'success_url' => $this->returnUrl($payment).'&session_id={CHECKOUT_SESSION_ID}',
             'cancel_url' => $this->returnUrl($payment, ['cancelled' => '1']),
             'client_reference_id' => $payment->reference,
             'customer_email' => $payment->customer['email'] ?? null,
@@ -205,10 +258,18 @@ class StripeDriver extends GatewayDriver
             ]);
         }
 
-        if (in_array($type, ['checkout.session.async_payment_failed', 'payment_intent.payment_failed'], true)) {
+        if ($type === 'checkout.session.async_payment_failed') {
             return array_merge($base, [
                 'status' => 'failed',
                 'gateway_order_id' => $object['id'] ?? null,
+                'gateway_payment_id' => is_string($object['payment_intent'] ?? null) ? $object['payment_intent'] : ($object['payment_intent']['id'] ?? null),
+                'failure_reason' => $object['last_payment_error']['message'] ?? 'Stripe reported the payment as failed.',
+            ]);
+        }
+
+        if ($type === 'payment_intent.payment_failed') {
+            return array_merge($base, [
+                'status' => 'failed',
                 'gateway_payment_id' => $object['id'] ?? null,
                 'failure_reason' => $object['last_payment_error']['message'] ?? 'Stripe reported the payment as failed.',
             ]);
@@ -238,20 +299,37 @@ class StripeDriver extends GatewayDriver
                 'gateway_payment_id' => is_string($object['payment_intent'] ?? null) ? $object['payment_intent'] : ($object['payment_intent']['id'] ?? null),
                 'amount' => isset($object['amount_refunded']) ? (int) $object['amount_refunded'] : null,
                 'currency' => isset($object['currency']) ? strtoupper((string) $object['currency']) : null,
-                'metadata' => ['charge_id' => $object['id'] ?? null],
+                'metadata' => [
+                    'charge_id' => $object['id'] ?? null,
+                    // Charge.refunded reports the cumulative total refunded on the charge.
+                    'refund_amount_cumulative' => true,
+                ],
             ]);
         }
 
-        if (in_array($type, ['refund.updated', 'refund.created'], true)) {
-            if (($object['status'] ?? '') === 'succeeded') {
-                return array_merge($base, [
-                    'status' => 'refunded',
-                    'gateway_payment_id' => is_string($object['payment_intent'] ?? null) ? $object['payment_intent'] : null,
-                    'amount' => isset($object['amount']) ? (int) $object['amount'] : null,
-                    'currency' => isset($object['currency']) ? strtoupper((string) $object['currency']) : null,
-                    'metadata' => ['stripe_refund_id' => $object['id'] ?? null],
-                ]);
-            }
+        if (in_array($type, ['refund.updated', 'refund.created', 'charge.refund.updated', 'refund.failed'], true)) {
+            $refundStatus = strtolower((string) ($object['status'] ?? ''));
+            $mappedStatus = match (true) {
+                $type === 'refund.failed', in_array($refundStatus, ['failed', 'canceled', 'cancelled'], true) => 'refund_failed',
+                $refundStatus === 'succeeded' => 'refunded',
+                default => 'refund_pending',
+            };
+
+            return array_merge($base, [
+                'status' => $mappedStatus,
+                'gateway_payment_id' => is_string($object['payment_intent'] ?? null) ? $object['payment_intent'] : null,
+                'amount' => isset($object['amount']) ? (int) $object['amount'] : null,
+                'currency' => isset($object['currency']) ? strtoupper((string) $object['currency']) : null,
+                'failure_reason' => $mappedStatus === 'refund_failed'
+                    ? ($object['failure_reason'] ?? 'Stripe reported the refund as failed.')
+                    : null,
+                'metadata' => [
+                    'stripe_refund_id' => $object['id'] ?? null,
+                    'charge_id' => $object['charge'] ?? null,
+                    'refund_uuid' => $object['metadata']['refund_uuid'] ?? null,
+                    'refund_amount_cumulative' => false,
+                ],
+            ]);
         }
 
         return $base;

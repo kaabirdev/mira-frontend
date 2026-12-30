@@ -48,6 +48,7 @@ class PaymentGatewayController extends Controller
     {
         $driver = $gateway->driver();
         $credentials = is_array($gateway->credentials) ? $gateway->credentials : [];
+        $credentialIssues = $credentials !== [] ? $driver->validateCredentials($credentials) : [];
 
         return view('admin.billing.gateways.edit', [
             'gateway' => $gateway,
@@ -55,6 +56,7 @@ class PaymentGatewayController extends Controller
             'fields' => $driver->credentialFields(),
             'currencies' => $driver->supportedCurrencies(),
             'storedCredentials' => $credentials,
+            'credentialIssues' => array_values(array_unique($credentialIssues)),
             'settings' => is_array($gateway->settings) ? $gateway->settings : [],
         ]);
     }

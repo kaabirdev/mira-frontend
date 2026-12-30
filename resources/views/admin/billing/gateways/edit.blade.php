@@ -95,6 +95,21 @@
           <span class="badge {{ $configured ? 'badge-success' : 'badge-warning' }}">{{ $configured ? 'Configured' : 'Incomplete' }}</span>
         </div>
 
+        @if (! empty($credentialIssues))
+          <div class="mb-4 flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-[12px] leading-relaxed text-sub" role="alert">
+            <i data-lucide="triangle-alert" class="mt-0.5 size-4 shrink-0 text-warning"></i>
+            <div>
+              <p class="font-semibold text-ink">Stored credentials need attention</p>
+              <ul class="mt-1 list-disc space-y-0.5 pl-4">
+                @foreach ($credentialIssues as $issue)
+                  <li>{{ $issue }}</li>
+                @endforeach
+              </ul>
+              <p class="mt-1.5 text-[11.5px] text-muted">Enter corrected secret values below and save to replace them.</p>
+            </div>
+          </div>
+        @endif
+
         <div class="grid gap-4 sm:grid-cols-2">
           @foreach ($fields as $field)
             @php

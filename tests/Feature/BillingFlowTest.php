@@ -219,6 +219,19 @@ class BillingFlowTest extends TestCase
 
         $this->assertSame('MIR'.now()->format('ymd'), substr($payment->reference, 0, 9));
 
+        // Stripe only substitutes its placeholder when the braces are literal in
+        // the request body, not percent-encoded as %7BCHECKOUT_SESSION_ID%7D.
+        Http::assertSent(function (ClientRequest $request) {
+            if ($request->url() !== 'https://api.stripe.com/v1/checkout/sessions') {
+                return false;
+            }
+
+            $body = $request->body();
+
+            return str_contains($body, 'session_id%3D{CHECKOUT_SESSION_ID}')
+                && ! str_contains($body, '%7BCHECKOUT_SESSION_ID%7D');
+        });
+
         $result = $service->processReturn($payment, \Illuminate\Http\Request::create('/payments/return/stripe', 'GET', [
             'payment' => $payment->reference,
             'session_id' => 'cs_test_1',
@@ -631,6 +644,156 @@ class BillingFlowTest extends TestCase
         $this->assertSame('cancelled', Subscription::query()->where('payment_id', $payment->id)->value('status'));
         $this->assertSame('Free', $project->fresh()->plan);
         $this->assertSame('cancelled', $project->fresh()->subscription_status);
+    }
+
+    public function test_stripe_refund_webhook_variants_for_one_refund_are_idempotent(): void
+    {
+        $gateway = $this->enableGateway('stripe');
+        $admin = Admin::query()->firstOrFail();
+        $user = $this->makeUser();
+        $project = $this->makeProject($user);
+        $plan = $this->growthPlan();
+        $payment = $this->makePendingPayment($gateway, $user, $project, $plan, 'month', [
+            'gateway_order_id' => 'cs_refund_idem',
+        ]);
+
+        $service = app(PaymentService::class);
+        $service->applyGatewayResult($payment, [
+            'status' => 'paid',
+            'gateway_payment_id' => 'pi_refund_idem',
+            'amount' => 1900,
+            'currency' => 'USD',
+        ]);
+        $payment->refresh();
+
+        Http::fake([
+            'https://api.stripe.com/v1/refunds' => Http::response(['id' => 're_refund_idem', 'status' => 'succeeded'], 200),
+        ]);
+
+        $refund = $service->refund($payment, 500, 'Partial adjustment', $admin);
+        $this->assertSame('completed', $refund->status);
+        $this->assertSame('re_refund_idem', $refund->gateway_refund_id);
+        $this->assertSame(500, $payment->fresh()->refunded_amount);
+
+        $refundObject = [
+            'id' => 're_refund_idem',
+            'object' => 'refund',
+            'amount' => 500,
+            'currency' => 'usd',
+            'status' => 'succeeded',
+            'payment_intent' => 'pi_refund_idem',
+            'charge' => 'ch_refund_idem',
+            'metadata' => ['refund_uuid' => $refund->uuid, 'reason' => 'Partial adjustment'],
+        ];
+
+        foreach (['refund.created', 'charge.refunded', 'refund.updated'] as $index => $type) {
+            $object = $type === 'charge.refunded'
+                ? [
+                    'id' => 'ch_refund_idem',
+                    'object' => 'charge',
+                    'amount' => 1900,
+                    'amount_refunded' => 500,
+                    'currency' => 'usd',
+                    'payment_intent' => 'pi_refund_idem',
+                    'metadata' => ['payment_reference' => $payment->reference],
+                ]
+                : $refundObject;
+
+            $payload = json_encode([
+                'id' => 'evt_refund_variant_'.$index,
+                'type' => $type,
+                'data' => ['object' => $object],
+            ]);
+
+            $this->postStripeWebhook($payload, 'whsec_mira')
+                ->assertOk()
+                ->assertJsonPath('message', 'Event processed.');
+
+            $payment->refresh();
+            $this->assertSame('partially_refunded', $payment->status);
+            $this->assertSame(500, $payment->refunded_amount);
+            $this->assertSame(1, Refund::query()->where('payment_id', $payment->id)->count());
+            $this->assertSame('active', Subscription::query()->where('payment_id', $payment->id)->value('status'));
+            $this->assertSame('Growth', $project->fresh()->plan);
+        }
+    }
+
+    public function test_unsolicited_stripe_refund_webhooks_do_not_double_count_in_any_order(): void
+    {
+        $gateway = $this->enableGateway('stripe');
+        $user = $this->makeUser();
+        $project = $this->makeProject($user);
+        $plan = $this->growthPlan();
+        $payment = $this->makePendingPayment($gateway, $user, $project, $plan, 'month', [
+            'gateway_order_id' => 'cs_refund_external',
+        ]);
+
+        $service = app(PaymentService::class);
+        $service->applyGatewayResult($payment, [
+            'status' => 'paid',
+            'gateway_payment_id' => 'pi_refund_external',
+            'amount' => 1900,
+            'currency' => 'USD',
+        ]);
+        $payment->refresh();
+
+        $chargeRefunded = fn (string $eventId, int $cumulative) => json_encode([
+            'id' => $eventId,
+            'type' => 'charge.refunded',
+            'data' => ['object' => [
+                'id' => 'ch_refund_external',
+                'object' => 'charge',
+                'amount' => 1900,
+                'amount_refunded' => $cumulative,
+                'currency' => 'usd',
+                'payment_intent' => 'pi_refund_external',
+                'metadata' => ['payment_reference' => $payment->reference],
+            ]],
+        ]);
+        $refundEvent = fn (string $eventId, string $type, string $refundId, int $amount) => json_encode([
+            'id' => $eventId,
+            'type' => $type,
+            'data' => ['object' => [
+                'id' => $refundId,
+                'object' => 'refund',
+                'amount' => $amount,
+                'currency' => 'usd',
+                'status' => 'succeeded',
+                'payment_intent' => 'pi_refund_external',
+                'charge' => 'ch_refund_external',
+                'metadata' => [],
+            ]],
+        ]);
+
+        // charge.refunded arrives first and records the delta once.
+        $this->postStripeWebhook($chargeRefunded('evt_ext_charge_1', 500), 'whsec_mira')->assertOk();
+        $payment->refresh();
+        $this->assertSame('partially_refunded', $payment->status);
+        $this->assertSame(500, $payment->refunded_amount);
+        $this->assertSame(1, Refund::query()->where('payment_id', $payment->id)->count());
+        $synthetic = Refund::query()->where('payment_id', $payment->id)->firstOrFail();
+        $this->assertStringStartsWith('webhook-', $synthetic->gateway_refund_id);
+
+        // refund.created and refund.updated for that same refund adopt the synthetic
+        // entry instead of booking another $5.00.
+        $this->postStripeWebhook($refundEvent('evt_ext_created_1', 'refund.created', 're_external_1', 500), 'whsec_mira')->assertOk();
+        $this->postStripeWebhook($refundEvent('evt_ext_updated_1', 'refund.updated', 're_external_1', 500), 'whsec_mira')->assertOk();
+        $payment->refresh();
+        $this->assertSame(500, $payment->refunded_amount);
+        $this->assertSame(1, Refund::query()->where('payment_id', $payment->id)->count());
+        $this->assertSame('re_external_1', $synthetic->fresh()->gateway_refund_id);
+        $this->assertSame('Growth', $project->fresh()->plan);
+
+        // A later cumulative charge.refunded webhook for the remaining $14.00
+        // completes the refund and downgrades the project exactly once.
+        $this->postStripeWebhook($chargeRefunded('evt_ext_charge_2', 1900), 'whsec_mira')->assertOk();
+        $payment->refresh();
+        $this->assertSame('refunded', $payment->status);
+        $this->assertSame(1900, $payment->refunded_amount);
+        $this->assertSame(2, Refund::query()->where('payment_id', $payment->id)->count());
+        $this->assertSame(1900, (int) Refund::query()->where('payment_id', $payment->id)->sum('amount'));
+        $this->assertSame('cancelled', Subscription::query()->where('payment_id', $payment->id)->value('status'));
+        $this->assertSame('Free', $project->fresh()->plan);
     }
 
     public function test_renewal_extends_existing_plan_and_supersedes_previous_subscription(): void

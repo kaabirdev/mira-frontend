@@ -138,9 +138,14 @@ To add a populated demo workspace to an existing local install (demo customer, p
 subscribers, notifications, delivery logs, analytics, API keys, webhooks and sample payment
 history), run `php artisan db:seed --class=DemoSeeder`. Add real Stripe test keys to `.env`
 (`STRIPE_TEST_SECRET_KEY`, `STRIPE_TEST_PUBLISHABLE_KEY`, `STRIPE_TEST_WEBHOOK_SECRET`) to
-enable a real Stripe sandbox checkout; test with card `4242 4242 4242 4242`. Without keys,
-gateways stay disabled rather than falling back to a simulated checkout. The bundled
-installer database stays clean and contains no demo customers or delivery history.
+enable a real Stripe sandbox checkout; test with card `4242 4242 4242 4242`. The secret key
+starts with `sk_test_` and the webhook field takes the `whsec_` signing secret (never the
+webhook URL). For local/LAN webhook testing forward Stripe events with `stripe listen` (see
+[docs/billing.md](docs/billing.md)). If a gateway call fails with `cURL error 60` on
+Windows/XAMPP, set `MIRA_CA_BUNDLE` to a readable CA bundle or let Mira use its bundled
+`resources/certs/cacert.pem`; never disable TLS verification. Without keys, gateways stay
+disabled rather than falling back to a simulated checkout. The bundled installer database
+stays clean and contains no demo customers or delivery history.
 
 Full instructions for XAMPP, shared hosting, root-document-root layouts, DNS, subdomains and
 updates are in [docs/setup.md](docs/setup.md) and [INSTALL.txt](INSTALL.txt), and inside the

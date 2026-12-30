@@ -38,7 +38,12 @@ webhooks and sample payment history) without touching the clean installer databa
 demo seeder never creates fake gateway credentials or a simulated checkout page: add real
 Stripe test keys via `STRIPE_TEST_SECRET_KEY`, `STRIPE_TEST_PUBLISHABLE_KEY` and
 `STRIPE_TEST_WEBHOOK_SECRET` to enable Stripe sandbox checkout with test card
-`4242 4242 4242 4242`; without keys gateways stay disabled.
+`4242 4242 4242 4242`; without keys gateways stay disabled. `STRIPE_TEST_SECRET_KEY` must
+be a `sk_test_...` API secret key and `STRIPE_TEST_WEBHOOK_SECRET` must be the `whsec_...`
+signing secret (never the webhook URL). For a local or LAN install, Stripe cannot deliver
+webhooks to a private IP directly: run `stripe listen --forward-to
+http://localhost:8000/payments/webhook/stripe` with the Stripe events listed in
+[docs/billing.md](billing.md) and paste the listener's active `whsec_...` secret.
 
 If `database/database.sqlite` is missing, create an empty file before migrating
 (`touch database/database.sqlite`, or `type nul > database\database.sqlite` on Windows).
@@ -113,6 +118,7 @@ hosts that cannot.
 | `ADMIN_SESSION_TIMEOUT` | Admin idle timeout in minutes | `60` |
 | `MIRA_DAILY_FREE_UNITS` | Daily quota per project | `1000` |
 | `MIRA_PAGE_CACHE_TTL` | Page/settings cache seconds | `300` |
+| `MIRA_CA_BUNDLE` | Optional path to a CA bundle for outbound HTTPS (payment gateways, webhooks). Empty auto-detects the PHP/OS trust store, then falls back to the bundled `resources/certs/cacert.pem` | empty |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth fallback when the admin values are empty | empty |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth fallback when the admin values are empty | empty |
 
@@ -120,6 +126,24 @@ hosts that cannot.
 in production, for example `admin.example.com`. If a host cannot create subdomains, leave
 `ADMIN_HOST=` empty: admin routes then mount at `ADMIN_PATH` (`/admin` by default) on the
 application host, still protected by the admin guard, idle timeout and optional IP allowlist.
+
+### Outbound HTTPS and CA bundles
+
+Outbound API calls to payment gateways (Stripe, PayPal, Razorpay, Paystack, SSLCommerz,
+bKash, Nagad) use normal TLS certificate verification. On Windows/XAMPP, PHP often has
+`curl.cainfo` and `openssl.cafile` unset, which produces `cURL error 60: SSL certificate
+problem: unable to get local issuer certificate`. Set `MIRA_CA_BUNDLE` in `.env` to a
+readable CA bundle path, for example:
+
+```dotenv
+MIRA_CA_BUNDLE=C:\xampp\apache\bin\curl-ca-bundle.crt
+```
+
+You can also configure `curl.cainfo` and `openssl.cafile` in `php.ini`. When
+`MIRA_CA_BUNDLE` is empty, Mira checks the PHP ini values and common OS/web-stack trust
+stores, then falls back to the bundled Mozilla CA bundle at `resources/certs/cacert.pem`.
+Never disable TLS verification. Clear cached configuration (`php artisan config:clear`)
+after changing `.env`.
 
 OAuth credentials are normally stored in the database through **Admin → Settings → OAuth**,
 so they can be changed without editing files or restarting PHP. The `GOOGLE_*` and
@@ -481,7 +505,9 @@ set the from address under **Admin → Settings → Email**. See
 | Symptom | Fix |
 | --- | --- |
 | Redirected to `/install/` on every page | `storage/installed.lock` is missing or `storage/` is not writable. An existing `.env` plus database recreates the lock; a failed installer run leaves `storage/install-in-progress`, so fix the reported problem and submit the form again |
-| Gateway webhook returns 400/404 | Verify the webhook signing secret/ID, copy the exact `/payments/webhook/{code}` URL and enable the gateway. See [docs/billing.md](billing.md) |
+| Gateway webhook returns 400/404 | Verify the webhook signing secret/ID, copy the exact `/payments/webhook/{code}` URL and enable the gateway. Stripe's signing secret starts with `whsec_` and is not the webhook URL. See [docs/billing.md](billing.md) |
+| Checkout fails with `cURL error 60` or `unable to get local issuer certificate` | Configure `MIRA_CA_BUNDLE` with a readable CA bundle such as `C:\xampp\apache\bin\curl-ca-bundle.crt`, or set `curl.cainfo`/`openssl.cafile` in `php.ini`. Mira also auto-detects common OS stores and the bundled `resources/certs/cacert.pem`. Never disable TLS verification |
+| Stripe webhooks do not reach a local/LAN URL | Stripe cannot reach `192.168.x.x` or localhost directly. Forward them with `stripe listen --forward-to http://localhost:8000/payments/webhook/stripe` and save the active listener's `whsec_...` secret, or use a public HTTPS tunnel |
 | Installer says a folder is not writable | Fix permissions on the project root, `storage/`, `bootstrap/cache/` or `database/` and reload |
 | Admin host returns 404 | Confirm `ADMIN_HOST` matches the requested host and the hosts entry exists, or leave it empty and use `/ADMIN_PATH` |
 | Admin returns 403 | `ADMIN_ALLOWED_IPS` does not include your IP |

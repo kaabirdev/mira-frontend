@@ -116,6 +116,26 @@ class GatewayDriversTest extends TestCase
         $this->assertSame('evt_stripe_driver', $webhook['event_id']);
         $this->assertSame('cs_driver_1', $webhook['gateway_order_id']);
 
+        $failedPayload = json_encode([
+            'id' => 'evt_stripe_failed',
+            'type' => 'payment_intent.payment_failed',
+            'data' => ['object' => [
+                'id' => 'pi_failed_driver',
+                'last_payment_error' => ['message' => 'Your card was declined.'],
+                'metadata' => ['payment_reference' => $payment->reference],
+            ]],
+        ]);
+        $failedTimestamp = now()->timestamp;
+        $failedSignature = hash_hmac('sha256', $failedTimestamp.'.'.$failedPayload, 'whsec_mira');
+        $failed = $driver->parseWebhook(
+            Request::create('/payments/webhook/stripe', 'POST', [], [], [], ['HTTP_STRIPE_SIGNATURE' => 't='.$failedTimestamp.',v1='.$failedSignature]),
+            $failedPayload
+        );
+        $this->assertSame('failed', $failed['status']);
+        $this->assertNull($failed['gateway_order_id']);
+        $this->assertSame('pi_failed_driver', $failed['gateway_payment_id']);
+        $this->assertSame('Your card was declined.', $failed['failure_reason']);
+
         $expiredTimestamp = now()->subMinutes(10)->timestamp;
         $expiredSignature = hash_hmac('sha256', $expiredTimestamp.'.'.$payload, 'whsec_mira');
         try {

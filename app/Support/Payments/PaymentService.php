@@ -772,75 +772,162 @@ class PaymentService
     {
         $incoming = strtolower((string) ($result['status'] ?? ''));
         $metadata = (array) ($result['metadata'] ?? []);
+        $cumulative = ! empty($metadata['refund_amount_cumulative']);
         $gatewayRefundId = $metadata['stripe_refund_id']
             ?? $metadata['razorpay_refund_id']
             ?? $metadata['paystack_refund_id']
-            ?? ($result['gateway_payment_id'] ?? null);
+            ?? $metadata['paypal_refund_from']
+            ?? null;
+        if ($gatewayRefundId === null && ! $cumulative) {
+            $gatewayRefundId = $result['gateway_payment_id'] ?? null;
+        }
+        $gatewayRefundId = is_scalar($gatewayRefundId) && (string) $gatewayRefundId !== '' ? (string) $gatewayRefundId : null;
+        $refundUuid = is_string($metadata['refund_uuid'] ?? null) && $metadata['refund_uuid'] !== '' ? $metadata['refund_uuid'] : null;
+        $chargeId = is_string($metadata['charge_id'] ?? null) && $metadata['charge_id'] !== '' ? $metadata['charge_id'] : null;
         $webhookAmount = isset($result['amount']) && $result['amount'] !== null ? (int) $result['amount'] : null;
+        $response = (array) ($result['response'] ?? []);
 
         $cancelled = null;
 
-        DB::transaction(function () use ($payment, $incoming, $gatewayRefundId, $webhookAmount, $metadata, $event, &$cancelled): void {
+        DB::transaction(function () use ($payment, $incoming, $gatewayRefundId, $refundUuid, $chargeId, $cumulative, $webhookAmount, $metadata, $response, $result, $event, &$cancelled): void {
             /** @var Payment $locked */
             $locked = Payment::query()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
 
-            $pendingQuery = Refund::query()->where('payment_id', $locked->id)->where('status', 'pending');
-            if ($gatewayRefundId !== null) {
-                $pendingQuery->where(function ($q) use ($gatewayRefundId) {
-                    $q->where('gateway_refund_id', $gatewayRefundId)->orWhereNull('gateway_refund_id');
+            $existing = null;
+            if ($gatewayRefundId !== null || $refundUuid !== null) {
+                $existingQuery = Refund::query()->where('payment_id', $locked->id);
+                $existingQuery->where(function ($q) use ($gatewayRefundId, $refundUuid) {
+                    if ($gatewayRefundId !== null) {
+                        $q->where('gateway_refund_id', $gatewayRefundId);
+                    }
+                    if ($refundUuid !== null) {
+                        $method = $gatewayRefundId !== null ? 'orWhere' : 'where';
+                        $q->{$method}('id', $refundUuid);
+                    }
                 });
+                $existing = $existingQuery->orderBy('id')->lockForUpdate()->first();
             }
-            $pending = (clone $pendingQuery)->orderBy('id')->first();
 
-            if ($incoming === 'refunded') {
-                if ($pending) {
-                    $refundAmount = (int) $pending->amount;
-                    $pending->forceFill([
-                        'status' => 'completed',
-                        'gateway_refund_id' => $gatewayRefundId ?: $pending->gateway_refund_id,
-                        'processed_at' => now(),
-                        'metadata' => array_merge((array) ($pending->metadata ?? []), ['webhook' => $metadata]),
-                    ])->save();
+            if ($existing) {
+                // Stripe emits refund.created, charge.refunded and refund.updated for
+                // one refund. Matching the stored refund or UUID makes all of them
+                // idempotent instead of recording the same money more than once.
+                if ($incoming === 'refunded') {
+                    if ($existing->status !== 'completed') {
+                        $existing->forceFill([
+                            'status' => 'completed',
+                            'gateway_refund_id' => $gatewayRefundId ?: $existing->gateway_refund_id,
+                            'failure_reason' => null,
+                            'processed_at' => $existing->processed_at ?: now(),
+                            'metadata' => array_merge((array) ($existing->metadata ?? []), ['webhook' => $metadata]),
+                        ])->save();
 
-                    $cancelled = $this->applyCompletedRefund($locked, $refundAmount, $metadata);
-                } else {
-                    // Unsolicited refund (e.g. issued from the provider dashboard).
-                    $remaining = max(0, (int) $locked->amount - (int) $locked->refunded_amount - $this->pendingRefundSum($locked->id));
-                    if ($remaining > 0) {
-                        $target = $webhookAmount !== null && $webhookAmount > 0 ? $webhookAmount : $remaining;
-
-                        // Some providers report cumulative refunded amounts.
-                        if ($target > (int) $locked->amount) {
-                            $target = (int) $locked->amount;
-                        }
-
-                        $delta = max(0, min($remaining, $target));
-                        if ($delta > 0) {
-                            $synthetic = Refund::query()->create([
-                                'payment_id' => $locked->id,
-                                'amount' => $delta,
-                                'currency' => $locked->currency,
-                                'status' => 'completed',
-                                'gateway_refund_id' => $gatewayRefundId ?: 'webhook-'.($event->event_id ?: $event->id),
-                                'reason' => 'Refund reported by '.$locked->gateway_code.' webhook',
-                                'processed_at' => now(),
-                                'metadata' => ['webhook' => $metadata, 'response' => $result['response'] ?? []],
-                            ]);
-
-                            $cancelled = $this->applyCompletedRefund($locked, $delta, $metadata);
-                        }
+                        $cancelled = $this->applyCompletedRefund($locked, (int) $existing->amount, $metadata);
+                    } elseif ($gatewayRefundId !== null && ! $existing->gateway_refund_id) {
+                        $existing->forceFill(['gateway_refund_id' => $gatewayRefundId])->save();
+                    }
+                } elseif ($incoming === 'refund_failed' || $incoming === 'refund_pending') {
+                    if ($existing->status !== 'completed') {
+                        $existing->forceFill([
+                            'status' => $incoming === 'refund_failed' ? 'failed' : 'pending',
+                            'gateway_refund_id' => $gatewayRefundId ?: $existing->gateway_refund_id,
+                            'failure_reason' => $incoming === 'refund_failed'
+                                ? mb_substr((string) ($result['failure_reason'] ?? 'The gateway reported the refund as failed.'), 0, 500)
+                                : $existing->failure_reason,
+                            'metadata' => array_merge((array) ($existing->metadata ?? []), ['webhook' => $metadata]),
+                        ])->save();
                     }
                 }
-            } elseif ($incoming === 'refund_failed' || $incoming === 'refund_pending') {
-                if ($pending) {
-                    $pending->forceFill([
-                        'status' => $incoming === 'refund_failed' ? 'failed' : 'pending',
-                        'gateway_refund_id' => $gatewayRefundId ?: $pending->gateway_refund_id,
-                        'failure_reason' => $incoming === 'refund_failed'
-                            ? mb_substr((string) ($result['failure_reason'] ?? 'The gateway reported the refund as failed.'), 0, 500)
-                            : $pending->failure_reason,
-                        'metadata' => array_merge((array) ($pending->metadata ?? []), ['webhook' => $metadata]),
-                    ])->save();
+            } else {
+                $pendingQuery = Refund::query()->where('payment_id', $locked->id)->where('status', 'pending');
+                if ($gatewayRefundId !== null) {
+                    $pendingQuery->where(function ($q) use ($gatewayRefundId) {
+                        $q->where('gateway_refund_id', $gatewayRefundId)->orWhereNull('gateway_refund_id');
+                    });
+                }
+                $pending = (clone $pendingQuery)->orderBy('id')->lockForUpdate()->first();
+
+                if ($incoming === 'refunded') {
+                    if ($pending) {
+                        $refundAmount = (int) $pending->amount;
+                        $pending->forceFill([
+                            'status' => 'completed',
+                            'gateway_refund_id' => $gatewayRefundId ?: $pending->gateway_refund_id,
+                            'processed_at' => now(),
+                            'metadata' => array_merge((array) ($pending->metadata ?? []), ['webhook' => $metadata]),
+                        ])->save();
+
+                        $cancelled = $this->applyCompletedRefund($locked, $refundAmount, $metadata);
+                    } else {
+                        // Unsolicited refund (e.g. issued from the provider dashboard).
+                        $remaining = max(0, (int) $locked->amount - (int) $locked->refunded_amount - $this->pendingRefundSum($locked->id));
+                        if ($remaining > 0) {
+                            $adopted = false;
+
+                            // If charge.refunded arrived before refund.created, adopt the
+                            // synthetic refund for the same charge instead of adding it twice.
+                            if (! $cumulative && $gatewayRefundId !== null && $chargeId !== null && $webhookAmount !== null) {
+                                $synthetic = Refund::query()
+                                    ->where('payment_id', $locked->id)
+                                    ->where('status', 'completed')
+                                    ->where(function ($q) {
+                                        $q->where('gateway_refund_id', 'like', 'webhook-%')->orWhereNull('gateway_refund_id');
+                                    })
+                                    ->orderBy('id')
+                                    ->get()
+                                    ->first(function (Refund $refund) use ($chargeId, $webhookAmount): bool {
+                                        $webhook = (array) (($refund->metadata ?? [])['webhook'] ?? []);
+
+                                        return ($webhook['charge_id'] ?? null) === $chargeId
+                                            && (int) $refund->amount === $webhookAmount;
+                                    });
+
+                                if ($synthetic) {
+                                    $synthetic->forceFill([
+                                        'gateway_refund_id' => $gatewayRefundId,
+                                        'metadata' => array_merge((array) ($synthetic->metadata ?? []), ['webhook' => $metadata]),
+                                    ])->save();
+                                    $adopted = true;
+                                }
+                            }
+
+                            if (! $adopted) {
+                                $target = $webhookAmount !== null && $webhookAmount > 0 ? min((int) $locked->amount, $webhookAmount) : $remaining;
+
+                                if ($cumulative) {
+                                    $delta = max(0, min($remaining, $target - (int) $locked->refunded_amount));
+                                } else {
+                                    $delta = max(0, min($remaining, $target));
+                                }
+
+                                if ($delta > 0) {
+                                    Refund::query()->create([
+                                        'payment_id' => $locked->id,
+                                        'amount' => $delta,
+                                        'currency' => $locked->currency,
+                                        'status' => 'completed',
+                                        'gateway_refund_id' => ($cumulative ? null : $gatewayRefundId) ?: 'webhook-'.($event->event_id ?: $event->id),
+                                        'reason' => 'Refund reported by '.$locked->gateway_code.' webhook',
+                                        'processed_at' => now(),
+                                        'metadata' => ['webhook' => $metadata, 'response' => $response],
+                                    ]);
+
+                                    $cancelled = $this->applyCompletedRefund($locked, $delta, $metadata);
+                                }
+                            }
+                        }
+                    }
+                } elseif ($incoming === 'refund_failed' || $incoming === 'refund_pending') {
+                    if ($pending) {
+                        $pending->forceFill([
+                            'status' => $incoming === 'refund_failed' ? 'failed' : 'pending',
+                            'gateway_refund_id' => $gatewayRefundId ?: $pending->gateway_refund_id,
+                            'failure_reason' => $incoming === 'refund_failed'
+                                ? mb_substr((string) ($result['failure_reason'] ?? 'The gateway reported the refund as failed.'), 0, 500)
+                                : $pending->failure_reason,
+                            'metadata' => array_merge((array) ($pending->metadata ?? []), ['webhook' => $metadata]),
+                        ])->save();
+                    }
                 }
             }
 

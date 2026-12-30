@@ -41,6 +41,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Outbound HTTP
+    |--------------------------------------------------------------------------
+    | Optional path to a CA certificate bundle for outbound HTTPS requests
+    | (payment gateways, webhook delivery). When empty Mira auto-detects the
+    | PHP/OS trust store and falls back to the bundled Mozilla CA bundle.
+    */
+    'http' => [
+        'ca_bundle' => env('MIRA_CA_BUNDLE'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | CMS
     |--------------------------------------------------------------------------
     */

@@ -61,6 +61,13 @@ Three plans ship enabled in both the terminal seeder and the bundled clean datab
    required credentials are present. Enable it from the gateway list or with the **Enabled**
    checkbox.
 
+Stripe credentials are also shape-checked before saving: the secret key must start with
+`sk_test_`/`sk_live_` (or restricted `rk_test_`/`rk_live_`), test keys must be used in
+Sandbox mode and live keys in Live mode, and the webhook signing secret must start with
+`whsec_`. Pasting a webhook URL into the signing-secret field is rejected, and the gateway
+edit page shows a warning when existing stored credentials look invalid without revealing
+the secret values.
+
 Credentials are stored encrypted in `payment_gateways.credentials` (`encrypted:array`).
 Never commit the database or `.env` to version control; changing `APP_KEY` makes stored
 gateway credentials unreadable and they must be entered again.
@@ -80,7 +87,9 @@ gateway credentials unreadable and they must be entered again.
 Notes on each provider:
 
 - **Stripe** uses hosted Checkout Sessions. Use test keys (`sk_test_…`) in sandbox mode and
-  live keys (`sk_live_…`) in live mode. The webhook signing secret starts with `whsec_`.
+  live keys (`sk_live_…`) in live mode. The webhook signing secret starts with `whsec_` and
+  comes from the Stripe webhook endpoint (or `stripe listen` output); it is a secret string,
+  never the endpoint URL such as `https://example.com/payments/webhook/stripe`.
 - **PayPal** uses REST Orders v2 with an approve link. Sandbox uses
   `https://api-m.sandbox.paypal.com`; live uses `https://api-m.paypal.com`. The payment is
   captured on return when the order is approved.
@@ -121,7 +130,7 @@ Webhook URL pattern (configure in the provider dashboard):
 
 | Gateway | Webhook URL | Recommended events |
 | --- | --- | --- |
-| Stripe | `https://example.com/payments/webhook/stripe` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`, `refund.created`, `refund.updated` |
+| Stripe | `https://example.com/payments/webhook/stripe` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`, `charge.refund.updated` |
 | PayPal | `https://example.com/payments/webhook/paypal` | `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.PENDING`, `PAYMENT.CAPTURE.DENIED`, `PAYMENT.CAPTURE.DECLINED`, `PAYMENT.CAPTURE.FAILED`, `PAYMENT.CAPTURE.REFUNDED`, `PAYMENT.CAPTURE.REVERSED` |
 | Razorpay | `https://example.com/payments/webhook/razorpay` | `payment_link.paid`, `payment_link.partially_paid`, `payment.captured`, `payment.failed`, `refund.created`, `refund.processed`, `refund.failed` |
 | Paystack | `https://example.com/payments/webhook/paystack` | `charge.success`, `refund.processed`, `refund.pending`, `refund.failed` |
@@ -144,7 +153,9 @@ The exact URL is shown with a copy button when editing each gateway. Webhook pro
   failed. An already-paid payment is never downgraded by a late failure event.
 - Refund events settle matching pending refunds, update `payments.refunded_amount`, and
   create a synthetic completed refund when a refund was issued outside Mira (for example in
-  the provider dashboard).
+  the provider dashboard). Stripe sends `refund.created`, `charge.refunded` and
+  `refund.updated` for the same refund; Mira deduplicates them by refund ID/UUID and treats
+  `charge.refunded`'s `amount_refunded` as a cumulative total so each refund is booked once.
 
 ## 4. Checkout and entitlement flow
 
@@ -183,11 +194,24 @@ Local and demo installs use the same real gateway drivers as production. To test
 complete checkout flow locally with Stripe's sandbox:
 
 1. Create a Stripe test-mode secret key and publishable key in the Stripe Dashboard
-   (keys start with `sk_test_` and `pk_test_`). For webhooks, run
-   `stripe listen --forward-to http://localhost:8000/payments/webhook/stripe` or create
-   a test webhook endpoint in Stripe and copy its `whsec_...` signing secret.
+   (keys start with `sk_test_` and `pk_test_`). Stripe cannot reach a private LAN address
+   such as `http://192.168.1.100:8000`; for local webhook testing run Stripe CLI on a
+   machine that can reach Mira and forward to localhost:
+
+   ```bash
+   stripe listen --api-key sk_test_... \
+     --forward-to http://localhost:8000/payments/webhook/stripe \
+     --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,payment_intent.succeeded,payment_intent.payment_failed,charge.refunded,refund.created,refund.updated,refund.failed,charge.refund.updated
+   ```
+
+   Keep the process running and copy the `whsec_...` signing secret printed by that
+   listening session into the Stripe **Webhook signing secret** field. Do not paste the
+   webhook URL there, and note that restarting `stripe listen` prints a new secret. For a
+   public HTTPS install, register `https://example.com/payments/webhook/stripe` in the
+   Stripe Dashboard and copy the endpoint's signing secret instead.
 2. Put the test keys in `.env` (or enter them directly under
-   **Admin -> Billing -> Payment gateways -> Stripe**):
+   **Admin -> Billing -> Payment gateways -> Stripe**). Use the `sk_test_...` API secret key
+   and the `whsec_...` signing secret; never paste the endpoint URL into a secret field.
 
    ```dotenv
    STRIPE_TEST_SECRET_KEY=sk_test_...
@@ -195,17 +219,25 @@ complete checkout flow locally with Stripe's sandbox:
    STRIPE_TEST_WEBHOOK_SECRET=whsec_...
    ```
 
-3. Run `php artisan db:seed --class=DemoSeeder` to create the demo workspace. When the
+3. If outbound HTTPS fails with `cURL error 60` (common on Windows/XAMPP when
+   `curl.cainfo` and `openssl.cafile` are unset), set `MIRA_CA_BUNDLE` in `.env` to a
+   readable CA bundle such as `C:\xampp\apache\bin\curl-ca-bundle.crt`. Leave it empty to
+   let Mira auto-detect the PHP/OS trust store and fall back to the bundled Mozilla bundle
+   `resources/certs/cacert.pem`. Never disable TLS verification. Run
+   `php artisan config:clear` if configuration is cached.
+4. Run `php artisan db:seed --class=DemoSeeder` to create the demo workspace. When the
    Stripe test keys are present, the seeder enables Stripe in **Sandbox** mode with those
    credentials and no simulated checkout flag. Without keys, Stripe remains disabled and
    unconfigured so the admin UI can show its real setup state.
-4. Upgrade a project under **Usage & billing**. Mira creates a real Stripe Checkout
+5. Upgrade a project under **Usage & billing**. Mira creates a real Stripe Checkout
    Session and redirects to Stripe's hosted page. Pay with Stripe's standard test card
    `4242 4242 4242 4242`, any future expiry date and any CVC. You can use Stripe's test
    decline cards (for example `4000 0000 0000 0002`) to exercise failure handling.
-5. Stripe returns to `/payments/return/stripe?payment=...`. Mira verifies the session
-   server-to-server with the Stripe API and activates the plan only after Stripe
-   reports the session as paid. The webhook endpoint records the event idempotently.
+6. Stripe returns to `/payments/return/stripe?payment=...&session_id=...`. Mira verifies
+   the session server-to-server with the Stripe API and activates the plan only after
+   Stripe reports the session as paid. The webhook endpoint verifies the `Stripe-Signature`
+   header, records the real event idempotently and applies refund events without
+   double-counting.
 
 The same flow works for the other gateways when their sandbox credentials are saved in
 the admin panel; only Stripe has dedicated `.env` test-key shortcuts for the demo seeder.
@@ -286,10 +318,13 @@ page.
 
 | Symptom | Fix |
 | --- | --- |
-| Gateway cannot be enabled | Complete every required credential field and save; secret fields left blank keep the previous stored secret. Nagad requires valid PEM RSA keys. |
+| Gateway cannot be enabled | Complete every required credential field and save; secret fields left blank keep the previous stored secret. Nagad requires valid PEM RSA keys. Stripe keys must match the selected mode and the signing secret must start with `whsec_`. |
+| Stored credentials warning on the Stripe gateway | The stored secret key or webhook signing secret has the wrong shape. Re-enter the `sk_test_`/`sk_live_` API key or the `whsec_...` signing secret from Stripe; do not paste the webhook URL into a secret field. |
+| Checkout fails with `cURL error 60` / `unable to get local issuer certificate` | PHP has no CA trust store configured. Set `MIRA_CA_BUNDLE` to a readable CA bundle (for example XAMPP's `C:\xampp\apache\bin\curl-ca-bundle.crt`) or configure `curl.cainfo`/`openssl.cafile` in `php.ini`; Mira otherwise auto-detects common OS stores and the bundled `resources/certs/cacert.pem`. Never disable TLS verification. |
 | Customer checkout says the gateway is unavailable | The gateway is disabled or not configured, or the plan is free/inactive. Check **Billing → Payment gateways** and **Plans**. |
-| Webhook returns `400` | Signature verification failed: check the webhook secret / webhook ID / provider keys match the endpoint, and that the raw body reaches Mira unmodified. |
+| Webhook returns `400` | Signature verification failed: check the webhook secret / webhook ID / provider keys match the endpoint, and that the raw body reaches Mira unmodified. For Stripe, the signing secret starts with `whsec_`; a URL or API key in that field will fail. |
 | Webhook returns `404` | Unknown gateway code or the gateway is disabled. Enable it and copy the exact webhook URL. |
+| Stripe webhooks never arrive on a local/LAN install | Stripe cannot reach private IPs such as `192.168.x.x`. Use `stripe listen --forward-to http://localhost:8000/payments/webhook/stripe` with the event list above and save the active listener's `whsec_...` secret, or expose the public HTTPS webhook URL through a tunnel. |
 | Payment stays pending after checkout | The customer may not have completed the gateway step, or the return was interrupted. Use **Reconcile** on the payment or run the `billing` task; check `payment_events` for missing/ignored webhooks. |
 | Refund stays pending | The provider processes refunds asynchronously. Wait for the refund webhook or reconcile/check the provider dashboard; the balance stays reserved while pending. |
 | Plan did not activate | Check the payment status and `payment_events`; a signature failure or amount/currency mismatch rejects activation. Verify plan and gateway currency/exchange rate. |

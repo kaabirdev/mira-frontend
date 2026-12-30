@@ -296,6 +296,68 @@ class BillingAdminTest extends TestCase
         $this->assertTrue($stripe->fresh()->is_enabled);
     }
 
+    public function test_stripe_gateway_validation_rejects_webhook_urls_and_mode_mismatches(): void
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin, 'admin');
+        $stripe = PaymentGateway::query()->where('code', 'stripe')->firstOrFail();
+
+        $payload = [
+            'name' => 'Stripe',
+            'mode' => 'sandbox',
+            'currency' => 'USD',
+            'exchange_rate' => '1',
+            'is_enabled' => '1',
+        ];
+
+        // Pasting the webhook URL into the signing secret field is rejected.
+        $this->from("http://admin.mira.localhost/billing/gateways/{$stripe->id}/edit")
+            ->put("http://admin.mira.localhost/billing/gateways/{$stripe->id}", $payload + [
+                'credentials' => [
+                    'secret_key' => 'sk_test_51MiraSecret',
+                    'publishable_key' => 'pk_test_51MiraPublic',
+                    'webhook_secret' => 'http://192.168.1.100:8000/payments/webhook/stripe',
+                ],
+            ])
+            ->assertSessionHasErrors('credentials');
+        $this->assertSame([], $stripe->fresh()->credentials ?? []);
+
+        // Sandbox keys cannot be saved while the gateway is in live mode.
+        $this->from("http://admin.mira.localhost/billing/gateways/{$stripe->id}/edit")
+            ->put("http://admin.mira.localhost/billing/gateways/{$stripe->id}", array_merge($payload, ['mode' => 'live']) + [
+                'credentials' => [
+                    'secret_key' => 'sk_test_51MiraSecret',
+                    'publishable_key' => 'pk_test_51MiraPublic',
+                    'webhook_secret' => 'whsec_mira_signing_secret',
+                ],
+            ])
+            ->assertSessionHasErrors('credentials');
+        $this->assertSame([], $stripe->fresh()->credentials ?? []);
+
+        // Valid sandbox credentials save normally.
+        $this->put("http://admin.mira.localhost/billing/gateways/{$stripe->id}", $payload + [
+            'credentials' => [
+                'secret_key' => 'sk_test_51MiraSecret',
+                'publishable_key' => 'pk_test_51MiraPublic',
+                'webhook_secret' => 'whsec_mira_signing_secret',
+            ],
+        ])->assertRedirect('http://admin.mira.localhost/billing/gateways');
+        $this->assertSame('whsec_mira_signing_secret', $stripe->fresh()->credentials['webhook_secret']);
+
+        // Existing bad data is flagged on the edit page without revealing secrets.
+        $stripe->forceFill(['credentials' => [
+            'secret_key' => 'sk_test_51MiraSecret',
+            'webhook_secret' => 'https://example.com/payments/webhook/stripe',
+        ]])->save();
+
+        $this->get("http://admin.mira.localhost/billing/gateways/{$stripe->id}/edit")
+            ->assertOk()
+            ->assertSee('Stored credentials need attention')
+            ->assertSee('Webhook signing secret looks like a URL')
+            ->assertDontSee('sk_test_51MiraSecret')
+            ->assertDontSee('https://example.com/payments/webhook/stripe');
+    }
+
     public function test_admin_can_refund_and_reconcile_payments_via_billing_endpoints(): void
     {
         $gateway = $this->enableGateway('stripe');
