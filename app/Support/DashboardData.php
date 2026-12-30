@@ -4,13 +4,18 @@ namespace App\Support;
 
 use App\Models\ApiKey;
 use App\Models\Delivery;
+use App\Models\Invoice;
 use App\Models\Notification;
+use App\Models\Payment;
+use App\Models\PaymentGateway;
+use App\Models\Plan;
 use App\Models\Project;
 use App\Models\Subscriber;
 use App\Models\UsageDaily;
 use App\Models\User;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
+use App\Support\Payments\Money;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -37,8 +42,6 @@ class DashboardData
 
         $project ??= $projects->first();
 
-        $projectIds = $projects->pluck('id')->all();
-
         $projectPayload = $projects->map(function (Project $p) {
             $usage = UsageDaily::query()
                 ->where('project_id', $p->id)
@@ -53,10 +56,13 @@ class DashboardData
 
             return [
                 'id' => 'prj_'.$p->id,
+                'dbId' => $p->id,
                 'name' => $p->name,
                 'initials' => $p->initials,
                 'env' => $p->environment,
                 'plan' => $p->plan,
+                'planExpiresAt' => $p->plan_expires_at?->toIso8601String(),
+                'subscriptionStatus' => $p->subscription_status,
                 'subscribers' => Subscriber::query()->where('project_id', $p->id)->count(),
                 'active' => Subscriber::query()->where('project_id', $p->id)->where('status', 'active')->count(),
                 'usedToday' => (int) ($usage->units ?? 0),
@@ -68,9 +74,9 @@ class DashboardData
             ];
         })->values()->all();
 
-        $subscriberQuery = Subscriber::query()->whereIn('project_id', $projectIds);
-        $notificationQuery = Notification::query()->whereIn('project_id', $projectIds);
-        $deliveryQuery = Delivery::query()->whereHas('notification', fn ($q) => $q->whereIn('project_id', $projectIds));
+        $subscriberQuery = Subscriber::query()->where('project_id', $project->id);
+        $notificationQuery = Notification::query()->where('project_id', $project->id);
+        $deliveryQuery = Delivery::query()->whereHas('notification', fn ($q) => $q->where('project_id', $project->id));
 
         $activeSubscribers = (clone $subscriberQuery)->where('status', 'active')->count();
         $notificationsCount = (clone $notificationQuery)->count();
@@ -214,7 +220,7 @@ class DashboardData
                 ];
             })->values()->all();
 
-        $apiKeys = ApiKey::query()->whereIn('project_id', $projectIds)->latest('id')->get()->map(function (ApiKey $k) {
+        $apiKeys = ApiKey::query()->where('project_id', $project->id)->latest('id')->get()->map(function (ApiKey $k) {
             return [
                 'id' => 'key_'.$k->id,
                 'name' => $k->name,
@@ -229,7 +235,7 @@ class DashboardData
             ];
         })->values()->all();
 
-        $webhooks = Webhook::query()->whereIn('project_id', $projectIds)->latest('id')->get()->map(function (Webhook $w) {
+        $webhooks = Webhook::query()->where('project_id', $project->id)->latest('id')->get()->map(function (Webhook $w) {
             return [
                 'id' => 'whk_'.$w->id,
                 'url' => $w->url,
@@ -245,7 +251,7 @@ class DashboardData
         })->values()->all();
 
         $webhookDeliveries = WebhookDelivery::query()
-            ->whereHas('webhook', fn ($q) => $q->whereIn('project_id', $projectIds))
+            ->whereHas('webhook', fn ($q) => $q->where('project_id', $project->id))
             ->with('webhook:id,url')
             ->latest('id')->limit(20)->get()
             ->map(function (WebhookDelivery $d) {
@@ -303,6 +309,117 @@ class DashboardData
             'share' => round(($p['value'] / $platformUsageTotal) * 100, 1),
         ], $platformSeries);
 
+        $project->loadMissing('planModel');
+        $defaultPlan = Plan::query()->where('is_default', true)->first()
+            ?: Plan::query()->orderBy('price')->orderBy('sort')->first();
+        $currentPlan = $project->planModel ?: $defaultPlan;
+        $activePlans = Plan::query()->active()->get();
+
+        $planPayload = $activePlans->map(function (Plan $plan) use ($project) {
+            return [
+                'id' => $plan->id,
+                'slug' => $plan->slug,
+                'name' => $plan->name,
+                'description' => $plan->description,
+                'currency' => $plan->currency,
+                'price' => $plan->price,
+                'yearlyPrice' => $plan->priceFor('year'),
+                'monthlyLabel' => Money::format($plan->priceFor('month'), $plan->currency),
+                'yearlyLabel' => Money::format($plan->priceFor('year'), $plan->currency),
+                'dailyLimit' => $plan->daily_limit,
+                'features' => $plan->featureList(),
+                'isActive' => $plan->is_active,
+                'isDefault' => $plan->is_default,
+                'isCurrent' => (int) $project->plan_id === (int) $plan->id,
+                'isFree' => $plan->isFree(),
+            ];
+        })->values()->all();
+
+        $gatewayPayload = PaymentGateway::query()
+            ->orderBy('sort')
+            ->orderBy('id')
+            ->get()
+            ->map(function (PaymentGateway $gateway) {
+                $configured = $gateway->isConfigured();
+
+                return [
+                    'code' => $gateway->code,
+                    'name' => $gateway->name,
+                    'currency' => strtoupper($gateway->currency),
+                    'exchangeRate' => (float) $gateway->exchange_rate,
+                    'mode' => $gateway->mode,
+                    'isEnabled' => (bool) $gateway->is_enabled,
+                    'isConfigured' => $configured,
+                    'isAvailable' => (bool) $gateway->is_enabled && $configured,
+                ];
+            })
+            ->values()
+            ->all();
+
+        $invoicePayload = Invoice::query()
+            ->where('user_id', $user->id)
+            ->latest('id')
+            ->limit(20)
+            ->get()
+            ->map(fn (Invoice $invoice) => [
+                'uuid' => $invoice->uuid,
+                'number' => $invoice->number,
+                'status' => $invoice->status,
+                'total' => Money::format($invoice->total, $invoice->currency),
+                'currency' => $invoice->currency,
+                'issuedAt' => $invoice->issued_at?->toIso8601String(),
+                'issuedLabel' => $invoice->issued_at?->format('M j, Y'),
+                'url' => route('dashboard.billing.invoice', $invoice),
+            ])
+            ->values()
+            ->all();
+
+        $paymentPayload = Payment::query()
+            ->where('user_id', $user->id)
+            ->with('gateway:id,name,code')
+            ->latest('id')
+            ->limit(20)
+            ->get()
+            ->map(function (Payment $payment) {
+                $resumeUrl = $payment->metadata['checkout_url'] ?? null;
+                if (! is_string($resumeUrl) || ! preg_match('~^https?://~i', $resumeUrl)) {
+                    $resumeUrl = null;
+                }
+
+                return [
+                    'reference' => $payment->reference,
+                    'status' => $payment->status,
+                    'statusLabel' => $payment->statusLabel(),
+                    'statusTone' => $payment->statusTone(),
+                    'amount' => Money::format($payment->amount, $payment->currency),
+                    'currency' => $payment->currency,
+                    'gateway' => $payment->gateway?->name ?? ucfirst($payment->gateway_code),
+                    'planName' => $payment->plan_name,
+                    'cycle' => $payment->billing_cycle,
+                    'createdAt' => $payment->created_at?->toIso8601String(),
+                    'createdLabel' => $payment->created_at?->format('M j, Y'),
+                    'paidAt' => $payment->paid_at?->toIso8601String(),
+                    'resumeUrl' => $payment->status === 'pending' ? $resumeUrl : null,
+                ];
+            })
+            ->values()
+            ->all();
+
+        $planInfo = [
+            'id' => $currentPlan?->id,
+            'name' => $project->plan ?: ($currentPlan?->name ?? 'Free'),
+            'description' => $currentPlan?->description ?: 'Free forever',
+            'currency' => $currentPlan?->currency ?? 'USD',
+            'monthlyLabel' => $currentPlan ? Money::format($currentPlan->priceFor('month'), $currentPlan->currency) : '$0',
+            'yearlyLabel' => $currentPlan ? Money::format($currentPlan->priceFor('year'), $currentPlan->currency) : '$0',
+            'dailyLimit' => $dailyLimit,
+            'features' => $currentPlan?->featureList() ?? [],
+            'expiresAt' => $project->plan_expires_at?->toIso8601String(),
+            'expiresLabel' => $project->plan_expires_at?->format('M j, Y'),
+            'subscriptionStatus' => $project->subscription_status,
+            'isFree' => $currentPlan?->isFree() ?? true,
+        ];
+
         return [
             'user' => [
                 'name' => $user->name,
@@ -311,7 +428,8 @@ class DashboardData
                 'initials' => $user->initials,
             ],
             'projects' => $projectPayload,
-            'activeProject' => $activeProjectId,
+            'activeProject' => 'prj_'.$project->id,
+            'activeProjectDbId' => $project->id,
             'kpis' => [
                 'subscribers' => $activeSubscribers,
                 'subscribersChange' => $subscribersChange,
@@ -335,7 +453,13 @@ class DashboardData
             'webhookDeliveries' => $webhookDeliveries,
             'activity' => $activity,
             'usage' => [
-                'today' => ['used' => $quotaUsed, 'limit' => $dailyLimit, 'warningAt' => (int) round($dailyLimit * 0.8)],
+                'today' => [
+                    'used' => $quotaUsed,
+                    'limit' => $dailyLimit,
+                    'warningAt' => (int) round($dailyLimit * 0.8),
+                    'accepted' => (int) ($todayUsage->accepted ?? 0),
+                    'failed' => (int) ($todayUsage->failed ?? 0),
+                ],
                 'month' => [
                     'delivered' => $monthAccepted,
                     'failed' => $monthFailed,
@@ -351,13 +475,12 @@ class DashboardData
                     'units' => $row['total'],
                     'limit' => $dailyLimit,
                 ], $deliveriesSeries),
-                'plan' => [
-                    'name' => $project->plan,
-                    'price' => '$0',
-                    'dailyLimit' => $dailyLimit,
-                    'retention' => '7 days',
-                    'features' => ['1 project on this plan', 'Web Push, FCM and APNs', 'Delivery logs · 7 days', 'Community support'],
-                ],
+                'plan' => $planInfo,
+                'plans' => $planPayload,
+                'gateways' => $gatewayPayload,
+                'invoices' => $invoicePayload,
+                'payments' => $paymentPayload,
+                'checkoutUrl' => route('dashboard.billing.checkout'),
             ],
         ];
     }

@@ -57,5 +57,6 @@ class PlatformSeeder extends Seeder
         Settings::flush();
 
         $this->call(EmailTemplateSeeder::class);
+        $this->call(BillingSeeder::class);
     }
 }

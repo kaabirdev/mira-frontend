@@ -22,4 +22,5 @@ Artisan::command('inspire', function () {
 
 Schedule::command('mira:run-task maintenance')->dailyAt('02:15')->withoutOverlapping();
 Schedule::command('mira:run-task backup')->dailyAt('02:45')->withoutOverlapping();
+Schedule::command('mira:run-task billing')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('mira:run-task cache')->weeklyOn(1, '03:15')->withoutOverlapping();

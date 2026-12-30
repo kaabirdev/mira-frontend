@@ -1,5 +1,32 @@
 @extends('layouts.dashboard', ['pageTitle' => 'Overview'])
 
+@php
+  $kpis = $data['kpis'];
+  $usage = $data['usage'];
+  $today = $usage['today'];
+  $plan = $usage['plan'];
+  $activeProject = collect($data['projects'])->firstWhere('id', $data['activeProject'] ?? null) ?? ($data['projects'][0] ?? []);
+  $used = (int) $today['used'];
+  $limit = max(1, (int) $today['limit']);
+  $quotaPct = min(100, (int) round(($used / $limit) * 100));
+  $remaining = max(0, $limit - $used);
+  $subscriberCount = (int) $kpis['subscribers'];
+  $totalDevices = (int) ($activeProject['subscribers'] ?? $subscriberCount);
+  $notificationCount = (int) $kpis['notifications'];
+  $acceptedCount = (int) $kpis['accepted'];
+  $failedCount = (int) $kpis['failed'];
+  $successRate = (float) $kpis['successRate'];
+  $subscriberChange = (float) ($kpis['subscribersChange'] ?? 0);
+  $periodRows = collect($data['deliveriesSeries']);
+  $periodAccepted = (int) $periodRows->sum('accepted');
+  $periodFailed = (int) $periodRows->sum('failed');
+  $periodTotal = $periodAccepted + $periodFailed;
+  $periodRate = $periodTotal > 0 ? round(($periodAccepted / $periodTotal) * 100, 2) : 100.0;
+  $platformRows = collect($data['platformSeries']);
+  $platformTotal = max(1, (int) $platformRows->sum('value'));
+  $platformTone = ['web' => 'bg-primary', 'android' => 'bg-success', 'ios' => 'bg-muted'];
+@endphp
+
 @section('content')
   <main id="main" class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
     <div class="mx-auto w-full max-w-page space-y-5">
@@ -10,7 +37,7 @@
             <h1 class="text-[24px] font-semibold leading-tight tracking-[-0.03em]">Overview</h1>
             <span class="badge badge-success"><span class="dot"></span>Operational</span>
           </div>
-          <p class="mt-1.5 text-[13.5px] text-muted">Delivery health for <span class="js-project-name font-medium text-sub">{{ $data['projects'][0]['name'] ?? 'your project' }}</span> &middot; updated just now</p>
+          <p class="mt-1.5 text-[13.5px] text-muted">Delivery health for <span class="js-project-name font-medium text-sub">{{ $activeProject['name'] ?? 'your project' }}</span> &middot; {{ $plan['name'] }} plan</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" class="btn btn-secondary btn-sm" id="overview-refresh">
@@ -23,51 +50,53 @@
       </div>
 
       <!-- Quota warning -->
-      <div class="flex flex-col gap-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 sm:flex-row sm:items-center">
-        <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-warning/10 text-warning">
-          <i data-lucide="triangle-alert" class="size-4"></i>
-        </span>
-        <div class="min-w-0 flex-1">
-          <p class="text-[13px] font-semibold text-ink">You&rsquo;ve used 81% of today&rsquo;s free quota</p>
-          <p class="mt-0.5 text-[12px] text-sub">188 of 1,000 delivery units remaining &middot; resets in 6 hours at 00:00 UTC</p>
+      @if ($quotaPct >= 80)
+        <div class="flex flex-col gap-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 sm:flex-row sm:items-center">
+          <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-warning/10 text-warning">
+            <i data-lucide="triangle-alert" class="size-4"></i>
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="text-[13px] font-semibold text-ink">You&rsquo;ve used {{ $quotaPct }}% of today&rsquo;s delivery quota</p>
+            <p class="mt-0.5 text-[12px] text-sub">{{ number_format($remaining) }} of {{ number_format($limit) }} delivery units remaining &middot; resets at 00:00 UTC</p>
+          </div>
+          <a href="{{ route('dashboard.usage') }}" class="btn btn-secondary btn-sm shrink-0">View usage</a>
         </div>
-        <a href="{{ route('dashboard.usage') }}" class="btn btn-secondary btn-sm shrink-0">View usage</a>
-      </div>
+      @endif
 
       <!-- KPI cards -->
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div class="stat-card">
           <div class="flex items-start justify-between gap-2">
             <p class="stat-label"><i data-lucide="users" class="size-3.5"></i>Active subscribers</p>
-            <span class="badge badge-success">+3.2%</span>
+            <span class="badge {{ $subscriberChange > 0 ? 'badge-success' : 'badge-neutral' }}">{{ $subscriberChange > 0 ? '+' : '' }}{{ number_format($subscriberChange, 1) }}%</span>
           </div>
-          <p class="stat-value">22,904</p>
-          <p class="stat-meta">of 24,318 total <span class="text-line-strong">/</span> 128 new today</p>
+          <p class="stat-value">{{ number_format($subscriberCount) }}</p>
+          <p class="stat-meta">of {{ number_format($totalDevices) }} total devices <span class="text-line-strong">/</span> {{ $activeProject['env'] ?? 'live' }} env</p>
         </div>
         <div class="stat-card">
           <div class="flex items-start justify-between gap-2">
             <p class="stat-label"><i data-lucide="bell" class="size-3.5"></i>Notifications</p>
-            <span class="badge badge-success">+8.4%</span>
+            <span class="badge badge-neutral">All sends</span>
           </div>
-          <p class="stat-value">128</p>
-          <p class="stat-meta">sent in the last 30 days</p>
+          <p class="stat-value">{{ number_format($notificationCount) }}</p>
+          <p class="stat-meta">recorded in this project</p>
         </div>
         <div class="stat-card">
           <div class="flex items-start justify-between gap-2">
             <p class="stat-label"><i data-lucide="check-check" class="size-3.5"></i>Acceptance rate</p>
-            <span class="badge badge-success">+0.6pt</span>
+            <span class="badge {{ $successRate >= 98 ? 'badge-success' : 'badge-warning' }}">{{ $successRate >= 98 ? 'Healthy' : 'Review' }}</span>
           </div>
-          <p class="stat-value">98.64%</p>
-          <p class="stat-meta">19,842 accepted <span class="text-line-strong">/</span> 274 failed</p>
+          <p class="stat-value">{{ number_format($successRate, 2) }}%</p>
+          <p class="stat-meta">{{ number_format($acceptedCount) }} accepted <span class="text-line-strong">/</span> {{ number_format($failedCount) }} failed</p>
         </div>
         <div class="stat-card">
           <div class="flex items-start justify-between gap-2">
             <p class="stat-label"><i data-lucide="gauge" class="size-3.5"></i>Quota today</p>
-            <span class="badge badge-warning">81%</span>
+            <span class="badge {{ $quotaPct >= 80 ? 'badge-warning' : 'badge-success' }}">{{ $quotaPct }}%</span>
           </div>
-          <p class="stat-value">812<span class="ml-1 text-[15px] font-medium text-muted">/ 1,000</span></p>
-          <div class="mt-2.5 h-1.5 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-label="Daily quota used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="81">
-            <div class="h-full w-[81%] rounded-full bg-warning"></div>
+          <p class="stat-value">{{ number_format($used) }}<span class="ml-1 text-[15px] font-medium text-muted">/ {{ number_format($limit) }}</span></p>
+          <div class="mt-2.5 h-1.5 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-label="Daily quota used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $quotaPct }}">
+            <div class="h-full rounded-full {{ $quotaPct >= 80 ? 'bg-warning' : 'bg-primary' }}" style="width: {{ $quotaPct }}%"></div>
           </div>
         </div>
       </div>
@@ -87,7 +116,7 @@
               <canvas id="chart-deliveries" aria-label="Stacked bar chart of accepted and failed deliveries over the last 14 days"></canvas>
             </div>
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-              <p class="text-[12px] text-muted">20,116 deliveries this period &middot; <span class="font-medium text-success">98.64% accepted</span></p>
+              <p class="text-[12px] text-muted">{{ number_format($periodTotal) }} deliveries this period &middot; <span class="font-medium text-success">{{ number_format($periodRate, 2) }}% accepted</span></p>
               <button type="button" class="btn btn-ghost btn-sm" data-toggle-table="overview-data-table" aria-expanded="false" aria-controls="overview-data-table">View data table</button>
             </div>
             <div id="overview-data-table" class="hidden pt-3">
@@ -110,25 +139,19 @@
               <h2 id="platform-title" class="card-title">Platform distribution</h2>
               <p class="card-sub">Active subscribers</p>
             </div>
-            <span class="badge badge-neutral">22,904</span>
+            <span class="badge badge-neutral">{{ number_format($subscriberCount) }}</span>
           </div>
           <div class="card-body pt-4">
             <div class="mx-auto h-[212px] max-w-[240px]">
-              <canvas id="chart-platform" aria-label="Doughnut chart: 68% Web Push, 24% Android, 8% iOS"></canvas>
+              <canvas id="chart-platform" aria-label="Doughnut chart of active subscribers by platform"></canvas>
             </div>
             <dl class="mt-4 space-y-2.5 border-t border-line pt-4">
-              <div class="flex items-center justify-between text-[12.5px]">
-                <dt class="flex items-center gap-2 text-sub"><span class="size-2 rounded-[2px] bg-primary"></span>Web Push</dt>
-                <dd class="font-mono text-[11.5px] text-muted">15,574 <span class="text-line-strong">&middot;</span> 68%</dd>
-              </div>
-              <div class="flex items-center justify-between text-[12.5px]">
-                <dt class="flex items-center gap-2 text-sub"><span class="size-2 rounded-[2px] bg-success"></span>Android &middot; FCM</dt>
-                <dd class="font-mono text-[11.5px] text-muted">5,490 <span class="text-line-strong">&middot;</span> 24%</dd>
-              </div>
-              <div class="flex items-center justify-between text-[12.5px]">
-                <dt class="flex items-center gap-2 text-sub"><span class="size-2 rounded-[2px] bg-muted"></span>iOS &middot; APNs</dt>
-                <dd class="font-mono text-[11.5px] text-muted">1,840 <span class="text-line-strong">&middot;</span> 8%</dd>
-              </div>
+              @foreach ($platformRows as $platform)
+                <div class="flex items-center justify-between text-[12.5px]">
+                  <dt class="flex items-center gap-2 text-sub"><span class="size-2 rounded-[2px] {{ $platformTone[$platform['key']] ?? 'bg-muted' }}"></span>{{ $platform['label'] }}</dt>
+                  <dd class="font-mono text-[11.5px] text-muted">{{ number_format($platform['value']) }} <span class="text-line-strong">&middot;</span> {{ round(($platform['value'] / $platformTotal) * 100, 1) }}%</dd>
+                </div>
+              @endforeach
             </dl>
           </div>
         </section>
@@ -193,17 +216,17 @@
               <a href="{{ route('dashboard.keys') }}" class="btn btn-ghost btn-sm">Manage API keys<i data-lucide="arrow-right" class="size-3.5"></i></a>
             </div>
           </div>
-          <div class="min-w-0 border-t border-[#1e2a3f] bg-[#0b1220] p-5 lg:border-l lg:border-t-0">
+          <div class="min-w-0 border-t border-line bg-surface/60 p-5 backdrop-blur-md lg:border-l lg:border-t-0">
             <div class="flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2 text-[11px] text-[#8ba0bb]">
-                <span class="rounded bg-[#16243a] px-1.5 py-0.5 font-mono text-[10px] text-[#93c5fd]">POST</span>
+              <div class="flex items-center gap-2 text-[11px] text-muted">
+                <span class="rounded bg-primary-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-link">POST</span>
                 <span class="font-mono">/v1/notifications</span>
               </div>
-              <button type="button" class="inline-flex items-center gap-1.5 rounded-md border border-[#26364f] px-2 py-1 text-[11px] text-[#c3d3e6] transition hover:bg-[#16243a]" data-copy-target="#quickstart-code">
+              <button type="button" class="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[11px] text-ink transition hover:bg-sunken" data-copy-target="#quickstart-code">
                 <i data-lucide="copy" class="size-3"></i>Copy
               </button>
             </div>
-            <pre id="quickstart-code" class="mt-3 overflow-x-auto text-[11.5px] leading-[1.8] text-[#dbe6f7]"><code><span class="token-fn">curl</span> https://api.lazytown.dev/v1/notifications \
+            <pre id="quickstart-code" class="mt-3 overflow-x-auto text-[11.5px] leading-[1.8] text-ink"><code><span class="token-fn">curl</span> https://api.lazytown.dev/v1/notifications \
   -H <span class="token-str">"Authorization: Bearer mira_sk_live_&hellip;f9a2"</span> \
   -H <span class="token-str">"Content-Type: application/json"</span> \
   -H <span class="token-str">"Idempotency-Key: launch-2026-11-10"</span> \
@@ -213,7 +236,7 @@
     "url": "https://acme.dev/changelog",
     "target": { "type": "segment", "id": "seg_active_web" }
   }'</span></code></pre>
-            <p class="mt-3 flex items-center gap-1.5 text-[10.5px] text-[#7c8ba1]"><i data-lucide="shield-check" class="size-3"></i><span>Secret keys are hashed with HMAC-SHA256 and never stored in plaintext.</span></p>
+            <p class="mt-3 flex items-center gap-1.5 text-[10.5px] text-muted"><i data-lucide="shield-check" class="size-3"></i><span>Secret keys are hashed with HMAC-SHA256 and never stored in plaintext.</span></p>
           </div>
         </div>
       </section>

@@ -9,8 +9,11 @@ WHAT IT CONTAINS
 - 1 administrator: admin@mira.local / Admin!Mira2026
 - 11 CMS pages with content and SEO metadata
 - 4 navigation menus
-- All 46 platform settings (site, SEO, marketing, OAuth, cron, backup, maintenance, email)
-- 30 editable email templates
+- All 53 platform settings (site, SEO, marketing, OAuth, cron, backup, maintenance, email, billing)
+- 30 editable email templates (including payment receipts, invoices and cancellation notices)
+- 3 subscription plans: Free, Growth and Scale
+- 7 payment gateways (Stripe, PayPal, Razorpay, Paystack, SSLCommerz, bKash, Nagad),
+  disabled and in sandbox mode with no credentials until you configure them in the admin panel
 - A random web cron token
 
 It does NOT contain a demo customer, projects, subscribers, notifications or delivery

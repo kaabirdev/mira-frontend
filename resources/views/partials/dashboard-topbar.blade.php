@@ -54,7 +54,10 @@
 
     <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.prevent="open = false">
       <button type="button" class="ml-0.5 flex items-center gap-2 rounded-lg p-0.5 transition hover:opacity-90" @click="open = !open" :aria-expanded="open" aria-haspopup="menu">
-        <span class="grid size-8 place-items-center rounded-full bg-ink text-[11px] font-semibold text-canvas">{{ $data['user']['initials'] ?? 'U' }}</span>
+        <span class="relative grid size-8 place-items-center overflow-hidden rounded-full bg-ink text-[11px] font-semibold text-canvas">
+          <span data-avatar-initials>{{ $data['user']['initials'] ?? 'U' }}</span>
+          <img data-avatar-image alt="" class="absolute inset-0 hidden size-8 object-cover">
+        </span>
         <span class="sr-only">Account menu</span>
       </button>
       <div x-show="open" x-cloak x-transition.opacity.duration.120ms class="menu absolute right-0 top-[calc(100%+8px)] !w-60" role="menu" aria-label="Account">

@@ -17,6 +17,11 @@
           ['route' => 'admin.settings.index', 'match' => 'admin.settings.*', 'label' => 'Settings', 'icon' => 'settings'],
           ['route' => 'admin.docs.index', 'match' => 'admin.docs.*', 'label' => 'Admin guide', 'icon' => 'book-open-text'],
       ],
+      'Billing' => [
+          ['route' => 'admin.billing.plans.index', 'match' => 'admin.billing.plans.*', 'label' => 'Plans', 'icon' => 'layers'],
+          ['route' => 'admin.billing.gateways.index', 'match' => 'admin.billing.gateways.*', 'label' => 'Payment gateways', 'icon' => 'credit-card'],
+          ['route' => 'admin.billing.payments.index', 'match' => 'admin.billing.payments.*', 'label' => 'Payments', 'icon' => 'receipt'],
+      ],
       'Security' => array_values(array_filter([
           $isSuper ? ['route' => 'admin.developer-guide', 'match' => 'admin.developer-guide', 'label' => 'Developer guide', 'icon' => 'terminal'] : null,
           $isSuper ? ['route' => 'admin.admins.index', 'match' => 'admin.admins.*', 'label' => 'Administrators', 'icon' => 'shield-check'] : null,

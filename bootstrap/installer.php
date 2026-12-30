@@ -166,6 +166,52 @@ if (! function_exists('mira_is_installed')) {
     }
 }
 
+if (! function_exists('mira_remove_path')) {
+    function mira_remove_path(string $path): bool
+    {
+        if (is_link($path) || is_file($path)) {
+            return @unlink($path);
+        }
+
+        if (! is_dir($path)) {
+            return true;
+        }
+
+        foreach ((array) @scandir($path) as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+
+            mira_remove_path($path.DIRECTORY_SEPARATOR.$entry);
+        }
+
+        return @rmdir($path);
+    }
+}
+
+if (! function_exists('mira_cleanup_installer_files')) {
+    /**
+     * The installer deletes itself, but a locked install/ folder can survive on
+     * Windows when the public/install wrapper is the script that handled the
+     * request. Finish the clean-up on the first normal application request.
+     */
+    function mira_cleanup_installer_files(): void
+    {
+        if (PHP_SAPI === 'cli' || ! is_file(mira_installed_marker())) {
+            return;
+        }
+
+        foreach ([
+            MIRA_BASE_PATH.DIRECTORY_SEPARATOR.'install',
+            MIRA_BASE_PATH.DIRECTORY_SEPARATOR.'public'.DIRECTORY_SEPARATOR.'install',
+        ] as $path) {
+            if (is_dir($path) || is_file($path)) {
+                mira_remove_path($path);
+            }
+        }
+    }
+}
+
 if (! function_exists('mira_should_redirect_to_installer')) {
     function mira_should_redirect_to_installer(): bool
     {

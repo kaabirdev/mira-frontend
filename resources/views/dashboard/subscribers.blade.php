@@ -1,5 +1,11 @@
 @extends('layouts.dashboard', ['pageTitle' => 'Subscribers'])
 
+@php
+  $activeProject = collect($data['projects'])->firstWhere('id', $data['activeProject'] ?? null) ?? ($data['projects'][0] ?? []);
+  $totalSubscribers = (int) ($activeProject['subscribers'] ?? count($data['subscribers']));
+  $activeSubscribers = (int) ($activeProject['active'] ?? 0);
+@endphp
+
 @section('content')
   <main id="main" class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
     <div class="mx-auto w-full max-w-page space-y-5">
@@ -8,9 +14,9 @@
         <div>
           <div class="flex flex-wrap items-center gap-2.5">
             <h1 class="text-[24px] font-semibold leading-tight tracking-[-0.03em]">Subscribers</h1>
-            <span class="badge badge-neutral" id="subscriber-total-badge">24,318 total</span>
+            <span class="badge badge-neutral" id="subscriber-total-badge">{{ number_format($totalSubscribers) }} total</span>
           </div>
-          <p class="mt-1.5 text-[13.5px] text-muted">22,904 active devices across Web Push, FCM and APNs.</p>
+          <p class="mt-1.5 text-[13.5px] text-muted">{{ number_format($activeSubscribers) }} active devices across Web Push, FCM and APNs in {{ $activeProject['name'] ?? 'this project' }}.</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button type="button" class="btn btn-secondary btn-sm" id="export-subscribers"><i data-lucide="download" class="size-[15px]"></i>Export CSV</button>
@@ -43,7 +49,7 @@
             </select>
             <button type="button" class="btn btn-ghost btn-sm" data-clear-filters><i data-lucide="x" class="size-3.5"></i>Reset</button>
           </div>
-          <p class="text-[12px] text-muted lg:ml-auto" id="subscriber-count" aria-live="polite">28 results</p>
+          <p class="text-[12px] text-muted lg:ml-auto" id="subscriber-count" aria-live="polite">{{ count($data['subscribers']) }} results</p>
         </div>
 
         <div class="table-wrap">

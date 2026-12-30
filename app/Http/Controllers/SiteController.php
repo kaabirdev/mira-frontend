@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Page;
+use App\Models\Plan;
 use App\Models\Redirect;
 use App\Support\PageRepository;
 use App\Support\Seo;
@@ -31,6 +32,7 @@ class SiteController extends Controller
                 return response()->view('site.home', [
                     'page' => null,
                     'seo' => Seo::for(null),
+                    'plans' => $this->plansFor('home'),
                 ]);
             }
 
@@ -45,7 +47,23 @@ class SiteController extends Controller
         return response()->view($view, [
             'page' => $page,
             'seo' => Seo::for($page),
+            'plans' => $this->plansFor($page->template),
         ]);
+    }
+
+    protected function plansFor(string $template)
+    {
+        $query = Plan::query()->where('is_active', true);
+
+        if ($template === 'pricing') {
+            return $query->where('show_on_pricing', true)->orderBy('sort')->orderBy('id')->get();
+        }
+
+        if ($template === 'home') {
+            return $query->where('show_on_landing', true)->orderBy('sort')->orderBy('id')->get();
+        }
+
+        return collect();
     }
 
     public function sitemap()

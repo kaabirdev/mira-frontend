@@ -58,7 +58,14 @@
 
     <div data-field>
       <label class="label" for="password_confirmation">Confirm password</label>
-      <input id="password_confirmation" name="password_confirmation" type="password" class="input input-lg" placeholder="Repeat your password" autocomplete="new-password" required>
+      <input id="password_confirmation" name="password_confirmation" type="password" class="input input-lg" placeholder="Repeat your password" autocomplete="new-password" required data-required-message="Confirm your password." aria-describedby="password-match">
+      <p id="password-match" class="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-muted" data-password-match role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span>
+        <span data-match-text>Confirm your password to check the match.</span>
+      </p>
+      @error('password_confirmation')
+        <p class="error-text" role="alert"><i data-lucide="circle-alert" class="size-3.5 shrink-0"></i><span>{{ $message }}</span></p>
+      @enderror
     </div>
 
     <div data-field>

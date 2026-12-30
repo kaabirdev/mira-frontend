@@ -1,5 +1,10 @@
 @extends('layouts.dashboard', ['pageTitle' => 'Projects'])
 
+@php
+  $projectCount = count($data['projects']);
+  $activeProject = collect($data['projects'])->firstWhere('id', $data['activeProject'] ?? null) ?? ($data['projects'][0] ?? []);
+@endphp
+
 @section('content')
   <main id="main" class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
     <div class="mx-auto w-full max-w-page space-y-5">
@@ -17,7 +22,7 @@
 
       <div class="flex flex-col gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-card sm:flex-row sm:items-center">
         <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-link"><i data-lucide="layers" class="size-4"></i></span>
-        <p class="flex-1 text-[12.5px] text-sub"><span class="font-semibold text-ink">3 of 5 projects</span> are in use on the Free plan. Test and live environments are isolated at the data layer.</p>
+        <p class="flex-1 text-[12.5px] text-sub"><span class="font-semibold text-ink">{{ $projectCount }} {{ \Illuminate\Support\Str::plural('project', $projectCount) }}</span> in this workspace &middot; currently viewing <span class="font-medium text-ink">{{ $activeProject['name'] ?? 'no project' }}</span>. Test and live environments are isolated at the data layer.</p>
         <a href="{{ route('dashboard.usage') }}" class="btn btn-ghost btn-sm shrink-0">Plan limits<i data-lucide="arrow-right" class="size-3.5"></i></a>
       </div>
 

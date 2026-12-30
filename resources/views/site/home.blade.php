@@ -53,15 +53,15 @@
       </div>
 
       <div class="relative min-w-0" data-reveal>
-        <div class="code-block shadow-pop">
-          <div class="flex items-center justify-between border-b border-[#1e2a3f] px-4 py-2.5">
+        <div class="code-block shadow-pop tilt" data-tilt data-tilt-max="6">
+          <div class="flex items-center justify-between border-b border-line/80 px-4 py-2.5">
             <div class="flex items-center gap-1.5">
-              <span class="size-2 rounded-full bg-[#2b3a52]"></span>
-              <span class="size-2 rounded-full bg-[#2b3a52]"></span>
-              <span class="size-2 rounded-full bg-[#2b3a52]"></span>
-              <span class="ml-2 font-mono text-[10.5px] text-[#8ba0bb]">notifications.sh</span>
+              <span class="size-2 rounded-full bg-muted/50"></span>
+              <span class="size-2 rounded-full bg-muted/50"></span>
+              <span class="size-2 rounded-full bg-muted/50"></span>
+              <span class="ml-2 font-mono text-[10.5px] text-muted">notifications.sh</span>
             </div>
-            <span class="rounded bg-[#10281b] px-1.5 py-0.5 font-mono text-[10px] text-[#86efac]">201 Created</span>
+            <span class="rounded bg-success-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-success">201 Created</span>
           </div>
           <pre class="!p-4 !text-[11.5px]"><code><span class="token-fn">curl</span> {{ $apiBase }}/notifications \
   -H <span class="token-str">"Authorization: Bearer mira_sk_live_&hellip;"</span> \
@@ -243,15 +243,16 @@
           <button type="button" class="btn btn-ghost btn-sm !h-7 !px-2" data-copy-target="#dev-code" aria-label="Copy code sample"><i data-lucide="copy" class="size-3.5"></i></button>
         </div>
         <div class="p-4">
+          <div class="code-block">
           <div id="panel-curl" role="tabpanel" aria-labelledby="tab-curl" x-show="tab === 'curl'">
-            <pre id="dev-code" class="overflow-x-auto text-[11.5px] leading-[1.8]"><code><span class="token-fn">curl</span> -X POST {{ $apiBase }}/notifications \
+            <pre id="dev-code" class="overflow-x-auto !text-[11.5px] !leading-[1.8]"><code><span class="token-fn">curl</span> -X POST {{ $apiBase }}/notifications \
   -H <span class="token-str">"Authorization: Bearer mira_sk_live_&hellip;"</span> \
   -H <span class="token-str">"Content-Type: application/json"</span> \
   -H <span class="token-str">"Idempotency-Key: launch-2026-11-10"</span> \
   -d <span class="token-str">'{ "title": "Hello", "body": "From Mira", "target": { "type": "all" } }'</span></code></pre>
           </div>
           <div id="panel-php" role="tabpanel" aria-labelledby="tab-php" x-show="tab === 'php'" x-cloak>
-            <pre id="dev-code-php" class="overflow-x-auto text-[11.5px] leading-[1.8]"><code><span class="token-key">$response</span> = Http::withToken(<span class="token-key">config</span>(<span class="token-str">'services.mira.secret'</span>))
+            <pre id="dev-code-php" class="overflow-x-auto !text-[11.5px] !leading-[1.8]"><code><span class="token-key">$response</span> = Http::withToken(<span class="token-key">config</span>(<span class="token-str">'services.mira.secret'</span>))
     -&gt;withHeaders([<span class="token-str">'Idempotency-Key'</span> =&gt; <span class="token-str">'launch-2026-11-10'</span>])
     -&gt;post(<span class="token-str">'{{ $apiBase }}/notifications'</span>, [
         <span class="token-str">'title'</span> =&gt; <span class="token-str">'Hello'</span>,
@@ -262,7 +263,7 @@
 <span class="token-fn">return</span> <span class="token-key">$response</span>-&gt;json(<span class="token-str">'id'</span>);</code></pre>
           </div>
           <div id="panel-js" role="tabpanel" aria-labelledby="tab-js" x-show="tab === 'js'" x-cloak>
-            <pre id="dev-code-js" class="overflow-x-auto text-[11.5px] leading-[1.8]"><code><span class="token-fn">const</span> res = <span class="token-fn">await</span> fetch(<span class="token-str">'{{ $apiBase }}/notifications'</span>, {
+            <pre id="dev-code-js" class="overflow-x-auto !text-[11.5px] !leading-[1.8]"><code><span class="token-fn">const</span> res = <span class="token-fn">await</span> fetch(<span class="token-str">'{{ $apiBase }}/notifications'</span>, {
   method: <span class="token-str">'POST'</span>,
   headers: {
     <span class="token-str">'Authorization'</span>: <span class="token-str">`Bearer ${process.env.MIRA_SECRET}`</span>,
@@ -276,6 +277,7 @@
 });
 
 <span class="token-fn">if</span> (!res.ok) <span class="token-fn">throw new</span> Error(<span class="token-fn">await</span> res.text());</code></pre>
+          </div>
           </div>
           <div class="mt-3 flex items-center gap-1.5 border-t border-line pt-3 text-[10.5px] text-muted">
             <i data-lucide="lock" class="size-3"></i><span>Secret keys stay server-side. Browser clients only use <code class="inline-code">mira_pk_&hellip;</code>.</span>
@@ -294,51 +296,11 @@
         <p class="mt-3 text-[14px] leading-relaxed text-sub">One notification to 100 subscribers uses 100 delivery units. Every plan includes Web Push, Android and iOS.</p>
       </div>
 
-      <div class="mt-10 grid gap-4 lg:grid-cols-3">
-        <div class="card flex flex-col p-5" data-reveal>
-          <div class="flex items-center justify-between"><h3 class="text-[14px] font-semibold text-ink">Free</h3><span class="badge badge-neutral">Start here</span></div>
-          <p class="mt-4 flex items-baseline gap-1"><span class="text-[34px] font-semibold tracking-[-0.04em] text-ink">$0</span><span class="text-[12px] text-muted">/ month</span></p>
-          <p class="mt-1 text-[12px] text-muted">1,000 delivery units per day, per project.</p>
-          <ul class="mt-5 flex-1 space-y-2.5 border-t border-line pt-5 text-[12.5px] text-sub">
-            <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 size-3.5 shrink-0 text-success"></i>2 projects</li>
-            <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 size-3.5 shrink-0 text-success"></i>1,000 subscribers / project</li>
-            <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 size-3.5 shrink-0 text-success"></i>7-day delivery logs</li>
-            <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 size-3.5 shrink-0 text-success"></i>API keys &amp; webhooks</li>
-          </ul>
-          <a href="{{ route('register') }}" class="btn btn-secondary btn-sm mt-6 w-full">Create free account</a>
-        </div>
-
-        <div class="card relative flex flex-col border-primary p-5 ring-1 ring-primary" data-reveal data-reveal-delay="60">
-          <span class="absolute -top-2.5 left-5 badge badge-primary !bg-primary !text-onPrimary">Most popular</span>
-          <div class="flex items-center justify-between"><h3 class="text-[14px] font-semibold text-ink">Growth</h3><i data-lucide="zap" class="size-4 text-link"></i></div>
-          <p class="mt-4 flex items-baseline gap-1"><span class="text-[34px] font-semibold tracking-[-0.04em] text-ink">$19</span><span class="text-[12px] text-muted">/ month</span></p>
-          <p class="mt-1 text-[12px] text-muted">50,000 delivery units per day.</p>
-          <ul class="mt-5 flex-1 space-y-2.5 border-t border-line pt-5 text-[12.5px] text-sub">
-            <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 size-3.5 shrink-0 text-success"></i>10 projects</li>
-            <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 size-3.5 shrink-0 text-success"></i>25,000 subscribers / project</li>
-            <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 size-3.5 shrink-0 text-success"></i>30-day logs &amp; analytics</li>
-            <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 size-3.5 shrink-0 text-success"></i>Quota &amp; failure webhooks</li>
-            <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 size-3.5 shrink-0 text-success"></i>Email support</li>
-          </ul>
-          <a href="{{ route('register') }}" class="btn btn-primary btn-sm mt-6 w-full">Start 14-day trial</a>
-        </div>
-
-        <div class="card flex flex-col p-5" data-reveal data-reveal-delay="120">
-          <div class="flex items-center justify-between"><h3 class="text-[14px] font-semibold text-ink">Scale</h3><span class="badge badge-neutral">Teams</span></div>
-          <p class="mt-4 flex items-baseline gap-1"><span class="text-[34px] font-semibold tracking-[-0.04em] text-ink">$99</span><span class="text-[12px] text-muted">/ month</span></p>
-          <p class="mt-1 text-[12px] text-muted">500,000 delivery units per day.</p>
-          <ul class="mt-5 flex-1 space-y-2.5 border-t border-line pt-5 text-[12.5px] text-sub">
-            <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 size-3.5 shrink-0 text-success"></i>Unlimited projects</li>
-            <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 size-3.5 shrink-0 text-success"></i>250,000 subscribers / project</li>
-            <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 size-3.5 shrink-0 text-success"></i>90-day logs &amp; retention</li>
-            <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 size-3.5 shrink-0 text-success"></i>Priority queue workers</li>
-            <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 size-3.5 shrink-0 text-success"></i>99.9% uptime target</li>
-          </ul>
-          <a href="{{ route('register') }}" class="btn btn-secondary btn-sm mt-6 w-full">Contact sales</a>
-        </div>
+      <div class="mt-10">
+        @include('site.partials.pricing-cards', ['plans' => $plans ?? collect()])
       </div>
 
-      <p class="mt-5 text-center text-[11px] text-muted">No card required for Free. Prices shown in USD, excluding tax.</p>
+      <p class="mt-5 text-center text-[11px] text-muted">No card required for Free. Prices are shown in each plan&rsquo;s currency, excluding tax.</p>
     </div>
   </section>
 

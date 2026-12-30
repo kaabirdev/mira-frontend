@@ -36,8 +36,8 @@ different backends, do that as defence in depth.
 - **Login throttling** — 10 attempts per minute per client.
 - **Password policy** — new admin passwords require at least 12 characters and confirmation.
   Existing passwords can be rotated without being logged.
-- **Audit trail** — page, redirect, menu, setting, project and admin changes are stored with
-  the actor, IP, user agent and relevant before/after values.
+- **Audit trail** — page, redirect, menu, setting, project, admin, plan, gateway and refund
+  changes are stored with the actor, IP, user agent and relevant before/after values.
 
 ## Customer protection
 
@@ -84,6 +84,16 @@ rejecting timestamps older than `config('mira.webhook_tolerance')` (300 seconds)
 replay. Webhook secrets are hidden from JSON serialization and shown only when a webhook is
 created.
 
+Inbound payment gateway webhooks are separate from Mira's outgoing webhooks. They are served
+on the public host at `/payments/webhook/{code}` with CSRF excluded; each driver verifies the
+provider signature (or server-side validation for SSLCommerz) before reading the event.
+Events are stored in `payment_events` and deduplicated by `(gateway_code, event_id)`;
+invalid signatures return `400`, unknown or disabled gateways return `404`, and amount and
+currency must match the payment before activation. bKash and Nagad reject inbound webhooks
+and are verified through server-to-server queries. Gateway credentials are stored encrypted
+with `APP_KEY`, secret fields are write-only, and audit entries record credential field names
+rather than values. See [billing.md](billing.md).
+
 ## Security headers
 
 `SecurityHeaders` is appended to every web request:
@@ -105,11 +115,13 @@ script rely on them. If you remove Alpine or move to nonce-based bootstrapping, 
 
 - The shared-hosting cron endpoint is `GET|POST /cron/{token}`. The token is compared with
   `hash_equals`, an unknown token returns 404, the route is throttled to 20 requests/minute,
-  and only the three whitelisted tasks can run. It cannot execute arbitrary Artisan commands.
+  and only the four whitelisted tasks can run. It cannot execute arbitrary Artisan commands.
 - Rotate the token from **Admin → Cron & tasks** if it leaks. Every run is recorded.
 - Configuration exports can contain OAuth client secrets; database exports contain password
-  and API-key hashes plus customer data. Both are downloaded only over an authenticated admin
-  session, are audited, and should be stored encrypted and deleted when no longer needed.
+  and API-key hashes, customer and payment data, and encrypted gateway credentials (which
+  require the same `APP_KEY` to decrypt). Both are downloaded only over an authenticated
+  admin session, are audited, and should be stored encrypted and deleted when no longer
+  needed.
 - Stored snapshots live in `storage/app/backups` (outside the web root) and are pruned by
   retention settings.
 
@@ -136,7 +148,10 @@ script rely on them. If you remove Alpine or move to nonce-based bootstrapping, 
 - Secrets (`APP_KEY`, database credentials, mail credentials, `ADMIN_ALLOWED_IPS`) belong in
   `.env`. OAuth client secrets and the cron token live in the settings table with the
   write-only `secret` type so they can be rotated without file access; they are never
-  returned to templates or JSON.
+  returned to templates or JSON. Payment gateway credentials are stored encrypted with
+  `APP_KEY` in `payment_gateways.credentials` and secret fields are never rendered back into
+  the form. Back up `APP_KEY` with the database; rotating it requires re-entering gateway
+  credentials.
 - The admin panel can edit HTML content. Treat admin access as equivalent to code access and
   keep the IP allowlist and strong passwords in place.
 - Set `SESSION_SECURE_COOKIE=true` and serve HTTPS in production.

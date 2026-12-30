@@ -1,5 +1,17 @@
 @extends('layouts.dashboard', ['pageTitle' => 'Notifications'])
 
+@php
+  $activeProject = collect($data['projects'])->firstWhere('id', $data['activeProject'] ?? null) ?? ($data['projects'][0] ?? []);
+  $activeCount = (int) ($activeProject['active'] ?? 0);
+  $webCount = (int) ($activeProject['web'] ?? 0);
+  $androidCount = (int) ($activeProject['android'] ?? 0);
+  $iosCount = (int) ($activeProject['ios'] ?? 0);
+  $quotaUsed = (int) $data['usage']['today']['used'];
+  $quotaLimit = max(1, (int) $data['usage']['today']['limit']);
+  $quotaRemaining = max(0, $quotaLimit - $quotaUsed);
+  $audienceDefault = $webCount > 0 ? $webCount : $activeCount;
+@endphp
+
 @section('content')
   <main id="main" class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
     <div class="mx-auto w-full max-w-page space-y-5">
@@ -8,7 +20,7 @@
         <div>
           <div class="flex flex-wrap items-center gap-2.5">
             <h1 class="text-[24px] font-semibold leading-tight tracking-[-0.03em]">Notifications</h1>
-            <span class="badge badge-neutral">128 this month</span>
+            <span class="badge badge-neutral">{{ number_format((int) $data['kpis']['notifications']) }} total</span>
           </div>
           <p class="mt-1.5 text-[13.5px] text-muted">Every send is queued, tracked per subscriber and retried independently.</p>
         </div>
@@ -42,7 +54,7 @@
             </select>
             <button type="button" class="btn btn-ghost btn-sm" data-clear-filters><i data-lucide="x" class="size-3.5"></i>Reset</button>
           </div>
-          <p class="text-[12px] text-muted lg:ml-auto" id="notification-count" aria-live="polite">12 results</p>
+          <p class="text-[12px] text-muted lg:ml-auto" id="notification-count" aria-live="polite">{{ count($data['notifications']) }} results</p>
         </div>
 
         <div class="table-wrap">
@@ -103,12 +115,13 @@
             <div>
               <label class="label" for="compose-audience">Audience</label>
               <select class="select" id="compose-audience" name="audience">
-                <option value="segment" data-count="128">Segment &middot; Trial ending (128)</option>
-                <option value="segment" data-count="840">Segment &middot; Active web (840)</option>
-                <option value="all" data-count="22904">All subscribers (22,904)</option>
-                <option value="individual" data-count="1">Single subscriber (1)</option>
+                <option value="segment" data-count="{{ $webCount }}" data-label="Web Push subscribers">Web Push subscribers ({{ number_format($webCount) }})</option>
+                <option value="segment" data-count="{{ $androidCount }}" data-label="Android subscribers">Android subscribers ({{ number_format($androidCount) }})</option>
+                <option value="segment" data-count="{{ $iosCount }}" data-label="iOS subscribers">iOS subscribers ({{ number_format($iosCount) }})</option>
+                <option value="all" data-count="{{ $activeCount }}" data-label="All subscribers">All active subscribers ({{ number_format($activeCount) }})</option>
+                <option value="individual" data-count="1" data-label="Single subscriber">Single subscriber (1)</option>
               </select>
-              <p class="hint" id="compose-audience-hint">128 delivery units will be reserved atomically before queueing.</p>
+              <p class="hint" id="compose-audience-hint">{{ number_format($audienceDefault) }} delivery unit{{ $audienceDefault === 1 ? '' : 's' }} will be reserved atomically before queueing.</p>
             </div>
             <fieldset>
               <legend class="label">Platforms</legend>
@@ -142,7 +155,7 @@
               </div>
             </div>
             <div id="compose-quota-alert" class="hidden rounded-lg border border-danger/30 bg-danger-soft p-3">
-              <p class="flex items-start gap-2 text-[12px] leading-relaxed text-danger"><i data-lucide="alert-circle" class="mt-0.5 size-4 shrink-0"></i><span><span class="font-semibold">Not enough quota.</span> Only 188 delivery units remain today. Reduce the audience or upgrade your plan.</span></p>
+              <p class="flex items-start gap-2 text-[12px] leading-relaxed text-danger"><i data-lucide="alert-circle" class="mt-0.5 size-4 shrink-0"></i><span><span class="font-semibold">Not enough quota.</span> Only <span id="compose-quota-remaining">{{ number_format($quotaRemaining) }}</span> delivery units remain today. Reduce the audience or upgrade your plan.</span></p>
             </div>
           </div>
 
@@ -170,8 +183,8 @@
               <p class="mt-3 text-center text-[10px] text-muted">Web Push preview &middot; Chrome 131</p>
             </div>
             <div class="mt-4 space-y-2">
-              <div class="flex items-center justify-between text-[11.5px]"><span class="text-muted">Recipients</span><span class="font-mono text-ink" id="preview-recipients">128</span></div>
-              <div class="flex items-center justify-between text-[11.5px]"><span class="text-muted">Quota remaining</span><span class="font-mono text-ink">188 / 1,000</span></div>
+              <div class="flex items-center justify-between text-[11.5px]"><span class="text-muted">Recipients</span><span class="font-mono text-ink" id="preview-recipients">{{ number_format($audienceDefault) }}</span></div>
+              <div class="flex items-center justify-between text-[11.5px]"><span class="text-muted">Quota remaining</span><span class="font-mono text-ink">{{ number_format($quotaRemaining) }} / {{ number_format($quotaLimit) }}</span></div>
               <div class="flex items-center justify-between text-[11.5px]"><span class="text-muted">Est. completion</span><span class="font-mono text-ink">~12s</span></div>
             </div>
             <p class="mt-4 flex items-start gap-2 rounded-lg bg-sunken/70 p-3 text-[11px] leading-relaxed text-sub"><i data-lucide="clock" class="mt-0.5 size-3.5 shrink-0 text-muted"></i>Deliveries run asynchronously. This request returns a notification ID immediately.</p>

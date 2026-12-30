@@ -27,9 +27,9 @@ The form edits:
 | Key | Stable identifier used by `page_path('key')`, menus and code. Unique, letters/digits/dashes. |
 | Name | Internal label in the admin list. |
 | Path | Public handle without a leading slash, e.g. `pricing` or `legal/privacy`. Unique and lowercased. |
-| Template | `home`, `default`, `docs` or `status`. Unknown values fall back to `default`. |
+| Template | `home`, `pricing`, `default`, `docs` or `status`. Unknown values fall back to `default`. |
 | Title / eyebrow / excerpt | Visible page header content. |
-| Content | HTML rendered by the `default` template. |
+| Content | HTML rendered by the `default` template. The `pricing` template renders active plans from **Billing -> Plans** using each plan's public visibility flags. |
 | Published | Unpublished pages return 404 but stay editable and previewable. |
 | Home page | Moves the root `/` route to this page and forces its path to empty. |
 | Include in sitemap | Adds the page to `sitemap.xml` when it is also indexable. |
@@ -107,9 +107,10 @@ value, so an administrator can rotate one credential without retyping the others
 
 ## Templates and content
 
-Four Blade templates ship with the site:
+Five Blade templates ship with the site:
 
-- `site.home` — marketing landing page with product sections.
+- `site.home` — marketing landing page with product sections and dynamic pricing cards.
+- `site.pricing` — public pricing page with centered cards loaded dynamically from active plans; control visibility per plan under **Billing -> Plans**.
 - `site.default` — standard content page; renders the stored HTML content.
 - `site.docs` — documentation layout with sidebar and scrollspy.
 - `site.status` — operational status page with uptime bars.

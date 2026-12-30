@@ -4,7 +4,10 @@
       if (str_starts_with($url, 'page:')) {
           return page_url(substr($url, 5));
       }
-      if (str_starts_with($url, 'http') || str_starts_with($url, '#') || str_starts_with($url, 'mailto:')) {
+      if (str_starts_with($url, '#')) {
+          return page_url('home').$url;
+      }
+      if (str_starts_with($url, 'http') || str_starts_with($url, 'mailto:')) {
           return $url;
       }
       return url($url);
@@ -24,11 +27,14 @@
       <span class="brand-mark size-8"><svg class="size-5" aria-hidden="true"><use href="#mira-mark"/></svg></span>
       <span class="text-[19px] font-bold leading-none tracking-[-0.045em] text-ink">{{ mira_brand('name', 'Mira') }}</span>
     </a>
-    <span class="ml-1 hidden rounded border border-line px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-wider text-muted sm:inline">by {{ mira_brand('company', 'LazyTown') }}</span>
-
     <nav class="ml-6 hidden items-center gap-0.5 lg:flex" aria-label="Main">
       @foreach ($navItems as $item)
-        <a href="{{ $resolveMenuUrl($item['url']) }}" class="nav-link {{ request()->url() === url(parse_url($resolveMenuUrl($item['url']), PHP_URL_PATH) ?: '/') ? 'text-ink' : '' }}">{{ $item['label'] }}</a>
+        @php
+          $resolvedUrl = $resolveMenuUrl($item['url']);
+          $isFragmentLink = str_contains($resolvedUrl, '#');
+          $isActiveLink = ! $isFragmentLink && request()->url() === url(parse_url($resolvedUrl, PHP_URL_PATH) ?: '/');
+        @endphp
+        <a href="{{ $resolvedUrl }}" class="nav-link {{ $isActiveLink ? 'text-ink' : '' }}">{{ $item['label'] }}</a>
       @endforeach
     </nav>
 
@@ -46,16 +52,16 @@
         <a href="{{ route('login') }}" class="btn btn-ghost btn-sm hidden sm:inline-flex">Sign in</a>
         <a href="{{ route('register') }}" class="btn btn-primary btn-sm">{{ mira_setting('marketing.cta_label', 'Start free') }}<i data-lucide="arrow-right" class="size-3.5"></i></a>
       @endauth
-      <button type="button" class="btn btn-ghost btn-icon lg:hidden" aria-label="Open menu" aria-controls="mobile-nav" x-data="{ open: false }" @click="open = !open" :aria-expanded="open">
+      <button type="button" class="btn btn-ghost btn-icon lg:hidden" aria-label="Open menu" aria-controls="mobile-nav" aria-expanded="false" data-mobile-nav-toggle>
         <i data-lucide="menu" class="size-5"></i>
       </button>
     </div>
   </div>
 
-  <div id="mobile-nav" class="border-t border-line bg-canvas px-4 py-3 lg:hidden" x-data="{ open: false }" x-show="open" x-cloak @keydown.escape.window="open = false">
+  <div id="mobile-nav" class="hidden border-t border-line bg-canvas px-4 py-3 lg:hidden" data-mobile-nav>
     <nav class="flex flex-col gap-0.5" aria-label="Mobile">
       @foreach ($navItems as $item)
-        <a href="{{ $resolveMenuUrl($item['url']) }}" class="nav-link" @click="open = false">{{ $item['label'] }}</a>
+        <a href="{{ $resolveMenuUrl($item['url']) }}" class="nav-link">{{ $item['label'] }}</a>
       @endforeach
       @guest
         <a href="{{ route('login') }}" class="nav-link">Sign in</a>

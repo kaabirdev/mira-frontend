@@ -25,6 +25,10 @@ class CronRunner
             'label' => 'Rebuild caches',
             'description' => 'Flush page, settings and navigation caches after bulk content changes.',
         ],
+        'billing' => [
+            'label' => 'Billing reconciliation',
+            'description' => 'Expire abandoned checkouts, reconcile pending gateway payments and downgrade lapsed subscriptions.',
+        ],
     ];
 
     public static function run(string $task): CronRun
@@ -68,6 +72,7 @@ class CronRunner
             'maintenance' => static::maintenance(),
             'backup' => static::backup(),
             'cache' => static::cache(),
+            'billing' => static::billing(),
             default => throw new RuntimeException('Unknown task: '.$task),
         };
     }
@@ -108,5 +113,18 @@ class CronRunner
         Settings::flush();
 
         return 'Page, settings and navigation caches flushed.';
+    }
+
+    protected static function billing(): string
+    {
+        $result = app(\App\Support\Payments\PaymentService::class)->runMaintenance();
+
+        return sprintf(
+            'Expired %d unpaid checkouts, reconciled %d pending payments, expired %d subscriptions and downgraded %d projects.',
+            $result['expired_payments'],
+            $result['reconciled'],
+            $result['expired_subscriptions'],
+            $result['downgraded']
+        );
     }
 }

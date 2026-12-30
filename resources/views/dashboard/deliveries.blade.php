@@ -54,7 +54,7 @@
             </select>
             <button type="button" class="btn btn-ghost btn-sm" data-clear-filters><i data-lucide="x" class="size-3.5"></i>Reset</button>
           </div>
-          <p class="text-[12px] text-muted lg:ml-auto" id="delivery-count" aria-live="polite">34 results</p>
+          <p class="text-[12px] text-muted lg:ml-auto" id="delivery-count" aria-live="polite">{{ count($data['deliveries']) }} results</p>
         </div>
 
         <div class="table-wrap">

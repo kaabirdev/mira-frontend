@@ -53,10 +53,12 @@
       return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     },
     dateTime(iso) {
-      return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+      const hour12 = localStorage.getItem('mira-time-format') === '12';
+      return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12 });
     },
     time(iso) {
-      return new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+      const hour12 = localStorage.getItem('mira-time-format') === '12';
+      return new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12 });
     },
   });
 
@@ -130,8 +132,16 @@
 
   /* ---------------- Project context ---------------- */
   Mira.activeProject = function () {
-    const id = localStorage.getItem('mira-project');
-    return Mira.projects.find((p) => p.id === id) || Mira.projects[0] || {};
+    let id = null;
+    try {
+      id = localStorage.getItem('mira-project');
+    } catch (e) {}
+    return (
+      Mira.projects.find((p) => p.id === id) ||
+      Mira.projects.find((p) => p.id === Mira.data.activeProject) ||
+      Mira.projects[0] ||
+      {}
+    );
   };
 
   Mira.syncProjectUI = function (project) {
@@ -144,9 +154,10 @@
     document.querySelectorAll('#sidebar-quota-bar').forEach((el) => el.setAttribute('aria-valuenow', String(pct)));
   };
 
-  Mira.setProject = function (id) {
+  Mira.setProject = function (id, options) {
+    options = options || {};
     const project = Mira.projects.find((p) => p.id === id);
-    if (!project) return;
+    if (!project) return Promise.resolve();
     try {
       localStorage.setItem('mira-project', id);
     } catch (e) {}
@@ -157,10 +168,23 @@
     // Persist the selection server-side so every page renders the same project.
     if (Mira.api && Mira.routes && Mira.routes.projectSelect) {
       const numericId = String(id).replace(/^prj_/, '');
-      Mira.api(Mira.routes.projectSelect + '/' + encodeURIComponent(numericId) + '/select', { method: 'POST' })
-        .then(() => window.setTimeout(() => window.location.reload(), 350))
-        .catch(() => {});
+      const request = Mira.api(Mira.routes.projectSelect + '/' + encodeURIComponent(numericId) + '/select', { method: 'POST' });
+      request
+        .then(() => {
+          if (options.redirect) {
+            window.location.href = options.redirect;
+          } else if (!options.noReload) {
+            window.setTimeout(() => window.location.reload(), 350);
+          }
+        })
+        .catch(() => {
+          if (options.redirect) window.location.href = options.redirect;
+        });
+      return request;
     }
+
+    if (options.redirect) window.location.href = options.redirect;
+    return Promise.resolve();
   };
 
   /* ---------------- Toasts ---------------- */
@@ -329,6 +353,28 @@
     if (window.innerWidth < 1024) sidebar.classList.add('-translate-x-full');
   }
 
+  function initMobileNav() {
+    const toggle = document.querySelector('[data-mobile-nav-toggle]');
+    const panel = document.querySelector('[data-mobile-nav]');
+    if (!toggle || !panel) return;
+    const setOpen = (open) => {
+      panel.classList.toggle('hidden', !open);
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    };
+    toggle.addEventListener('click', () => setOpen(panel.classList.contains('hidden')));
+    panel.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setOpen(false)));
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !panel.classList.contains('hidden')) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 1024) setOpen(false);
+    });
+  }
+
   function initReveal() {
     const els = document.querySelectorAll('[data-reveal]');
     if (!els.length) return;
@@ -349,6 +395,43 @@
       { rootMargin: '0px 0px -8% 0px', threshold: 0.08 }
     );
     els.forEach((el) => io.observe(el));
+  }
+
+  function initTilt() {
+    const els = document.querySelectorAll('[data-tilt]');
+    if (!els.length || reduceMotion.matches) return;
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+
+    els.forEach((el) => {
+      const max = Number(el.dataset.tiltMax || 6);
+      let frame = 0;
+
+      const move = (event) => {
+        const rect = el.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const px = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+        const py = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+        window.cancelAnimationFrame(frame);
+        frame = window.requestAnimationFrame(() => {
+          el.style.setProperty('--tilt-x', ((0.5 - py) * max).toFixed(2) + 'deg');
+          el.style.setProperty('--tilt-y', ((px - 0.5) * max).toFixed(2) + 'deg');
+          el.style.setProperty('--tilt-glare-x', (px * 100).toFixed(1) + '%');
+          el.style.setProperty('--tilt-glare-y', (py * 100).toFixed(1) + '%');
+          el.classList.add('is-tilting');
+        });
+      };
+
+      const reset = () => {
+        window.cancelAnimationFrame(frame);
+        el.classList.remove('is-tilting');
+        el.style.setProperty('--tilt-x', '0deg');
+        el.style.setProperty('--tilt-y', '0deg');
+      };
+
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerleave', reset);
+      el.addEventListener('blur', reset);
+    });
   }
 
   function initCopyButtons() {
@@ -392,22 +475,23 @@
     const results = document.getElementById('palette-results');
     if (!input || !results) return;
 
+    const routes = Mira.routes || {};
     const pages = [
-      { label: 'Overview', group: 'Page', icon: 'layout-dashboard', href: 'app/index.html', keys: 'dashboard home stats' },
-      { label: 'Projects', group: 'Page', icon: 'folder-kanban', href: 'app/projects.html', keys: 'environments switch' },
-      { label: 'Subscribers', group: 'Page', icon: 'users', href: 'app/subscribers.html', keys: 'audience devices' },
-      { label: 'Notifications', group: 'Page', icon: 'bell', href: 'app/notifications.html', keys: 'send campaigns' },
-      { label: 'Delivery logs', group: 'Page', icon: 'list-checks', href: 'app/deliveries.html', keys: 'attempts errors providers' },
-      { label: 'Analytics', group: 'Page', icon: 'chart-no-axes-combined', href: 'app/analytics.html', keys: 'charts trends usage' },
-      { label: 'API keys', group: 'Page', icon: 'key-round', href: 'app/api-keys.html', keys: 'secret publishable tokens' },
-      { label: 'Webhooks', group: 'Page', icon: 'webhook', href: 'app/webhooks.html', keys: 'events endpoints signatures' },
-      { label: 'Usage & billing', group: 'Page', icon: 'gauge', href: 'app/usage.html', keys: 'quota plan invoice' },
-      { label: 'Settings', group: 'Page', icon: 'settings', href: 'app/settings.html', keys: 'profile password 2fa theme' },
-      { label: 'Documentation', group: 'Resource', icon: 'book-open', href: 'docs.html', keys: 'api reference guides' },
-      { label: 'Send a notification', group: 'Action', icon: 'send', href: 'app/notifications.html?compose=1', keys: 'compose push' },
-      { label: 'Create an API key', group: 'Action', icon: 'plus', href: 'app/api-keys.html?create=1', keys: 'generate token' },
-      { label: 'Add a webhook endpoint', group: 'Action', icon: 'plus', href: 'app/webhooks.html?create=1', keys: 'register' },
-      { label: 'Create a project', group: 'Action', icon: 'plus', href: 'app/projects.html?create=1', keys: 'new environment' },
+      { label: 'Overview', group: 'Page', icon: 'layout-dashboard', href: routes.dashboard || base + 'app', keys: 'dashboard home stats' },
+      { label: 'Projects', group: 'Page', icon: 'folder-kanban', href: routes.projectsPage || base + 'app/projects', keys: 'environments open switch' },
+      { label: 'Subscribers', group: 'Page', icon: 'users', href: routes.subscribersPage || base + 'app/subscribers', keys: 'audience devices' },
+      { label: 'Notifications', group: 'Page', icon: 'bell', href: routes.notificationsPage || base + 'app/notifications', keys: 'send campaigns' },
+      { label: 'Delivery logs', group: 'Page', icon: 'list-checks', href: routes.deliveriesPage || base + 'app/deliveries', keys: 'attempts errors providers' },
+      { label: 'Analytics', group: 'Page', icon: 'chart-no-axes-combined', href: routes.analyticsPage || base + 'app/analytics', keys: 'charts trends usage' },
+      { label: 'API keys', group: 'Page', icon: 'key-round', href: routes.keysPage || base + 'app/api-keys', keys: 'secret publishable tokens' },
+      { label: 'Webhooks', group: 'Page', icon: 'webhook', href: routes.webhooksPage || base + 'app/webhooks', keys: 'events endpoints signatures' },
+      { label: 'Usage & billing', group: 'Page', icon: 'gauge', href: routes.usagePage || base + 'app/usage', keys: 'quota plan invoice upgrade payment' },
+      { label: 'Settings', group: 'Page', icon: 'settings', href: routes.settingsPage || base + 'app/settings', keys: 'profile password 2fa theme notifications workspace' },
+      { label: 'Documentation', group: 'Resource', icon: 'book-open', href: routes.docsPage || base + 'docs', keys: 'api reference guides search' },
+      { label: 'Send a notification', group: 'Action', icon: 'send', href: (routes.notificationsPage || base + 'app/notifications') + '?compose=1', keys: 'compose push' },
+      { label: 'Create an API key', group: 'Action', icon: 'plus', href: (routes.keysPage || base + 'app/api-keys') + '?create=1', keys: 'generate token' },
+      { label: 'Add a webhook endpoint', group: 'Action', icon: 'plus', href: (routes.webhooksPage || base + 'app/webhooks') + '?create=1', keys: 'register' },
+      { label: 'Create a project', group: 'Action', icon: 'plus', href: (routes.projectsPage || base + 'app/projects') + '?create=1', keys: 'new environment' },
     ];
 
     let items = [];
@@ -440,7 +524,7 @@
     const go = (item) => {
       if (!item) return;
       dialog.close();
-      window.location.href = base + item.href;
+      window.location.href = /^https?:\/\//.test(item.href) ? item.href : base + item.href.replace(/^\//, '');
     };
 
     const open = (trigger) => {
@@ -537,10 +621,52 @@
     if (window.lucide) window.lucide.createIcons();
   }
 
+  function applyStoredAvatar() {
+    let src = null;
+    try {
+      src = localStorage.getItem('mira-avatar');
+    } catch (e) {}
+    document.querySelectorAll('[data-avatar-image]').forEach((img) => {
+      if (src) {
+        img.src = src;
+        img.classList.remove('hidden');
+      } else {
+        img.removeAttribute('src');
+        img.classList.add('hidden');
+      }
+    });
+    document.querySelectorAll('[data-avatar-initials]').forEach((el) => el.classList.toggle('hidden', !!src));
+  }
+
+  Mira.applyAvatar = applyStoredAvatar;
+
+  function initPreferences() {
+    let reduce = false;
+    try {
+      reduce = localStorage.getItem('mira-reduce-motion') === '1';
+    } catch (e) {}
+    document.documentElement.classList.toggle('reduce-motion', reduce);
+
+    ['compact-tables', 'wrap-code'].forEach((key) => {
+      let on = false;
+      try {
+        on = localStorage.getItem('mira-pref:' + key) === '1';
+      } catch (e) {}
+      document.documentElement.classList.toggle(key, on);
+    });
+
+    applyStoredAvatar();
+    window.addEventListener('storage', applyStoredAvatar);
+    window.addEventListener('mira:avatar', applyStoredAvatar);
+  }
+
   function init() {
+    initPreferences();
     initNav();
     initSidebar();
+    initMobileNav();
     initReveal();
+    initTilt();
     initCopyButtons();
     initDialogBehavior();
     initPalette();

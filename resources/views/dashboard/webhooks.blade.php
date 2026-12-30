@@ -1,5 +1,10 @@
 @extends('layouts.dashboard', ['pageTitle' => 'Webhooks'])
 
+@php
+  $hookCount = count($data['webhooks']);
+  $activeHookCount = collect($data['webhooks'])->where('status', 'active')->count();
+@endphp
+
 @section('content')
   <main id="main" class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
     <div class="mx-auto w-full max-w-page space-y-5">
@@ -8,7 +13,7 @@
         <div>
           <div class="flex flex-wrap items-center gap-2.5">
             <h1 class="text-[24px] font-semibold leading-tight tracking-[-0.03em]">Webhooks</h1>
-            <span class="badge badge-neutral">2 active</span>
+            <span class="badge badge-neutral">{{ number_format($activeHookCount) }} active</span>
           </div>
           <p class="mt-1.5 text-[13.5px] text-muted">HMAC-SHA256 signed events with automatic retries and full delivery history.</p>
         </div>

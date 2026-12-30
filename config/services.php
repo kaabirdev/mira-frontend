@@ -37,6 +37,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Stripe sandbox testing
+    |--------------------------------------------------------------------------
+    | Optional Stripe test credentials used by DemoSeeder to enable a real
+    | Stripe-hosted test checkout in local/demo installs. Entering credentials
+    | in Admin -> Billing -> Payment gateways always takes precedence.
+    */
+    'stripe' => [
+        'test_secret_key' => env('STRIPE_TEST_SECRET_KEY'),
+        'test_publishable_key' => env('STRIPE_TEST_PUBLISHABLE_KEY'),
+        'test_webhook_secret' => env('STRIPE_TEST_WEBHOOK_SECRET'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Social sign-in
     |--------------------------------------------------------------------------
     | Credentials entered in Admin -> Settings -> OAuth take precedence. These

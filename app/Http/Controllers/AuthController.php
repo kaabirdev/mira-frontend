@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Project;
 use App\Models\User;
+use App\Support\AdminArea;
 use App\Support\MailTemplates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -49,7 +50,15 @@ class AuthController extends Controller
         RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard'));
+        // Never follow an intended URL that belongs to the admin panel; the
+        // customer guard cannot satisfy it and the browser would bounce.
+        $intended = $request->session()->pull('url.intended');
+
+        if (is_string($intended) && $intended !== '' && ! AdminArea::isAdminUrl($intended)) {
+            return redirect()->to($intended);
+        }
+
+        return redirect()->route('dashboard');
     }
 
     public function showRegister()
@@ -68,6 +77,8 @@ class AuthController extends Controller
             'email' => ['required', 'email', 'max:190', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'terms' => ['accepted'],
+        ], [
+            'password.confirmed' => 'Passwords do not match.',
         ]);
 
         $user = User::query()->create([

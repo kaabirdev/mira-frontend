@@ -3,9 +3,11 @@
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\Api\DashboardApiController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BillingController;
 use App\Http\Controllers\CronController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\Socialite\SocialiteController;
 use Illuminate\Support\Facades\Route;
@@ -71,6 +73,25 @@ $adminRoutes = function () {
 
             Route::get('/projects', [Admin\ProjectController::class, 'index'])->name('projects.index');
             Route::post('/projects/{project}/toggle', [Admin\ProjectController::class, 'toggle'])->name('projects.toggle');
+
+            Route::get('/billing/plans', [Admin\PlanController::class, 'index'])->name('billing.plans.index');
+            Route::get('/billing/plans/create', [Admin\PlanController::class, 'create'])->name('billing.plans.create');
+            Route::post('/billing/plans', [Admin\PlanController::class, 'store'])->name('billing.plans.store');
+            Route::get('/billing/plans/{plan}/edit', [Admin\PlanController::class, 'edit'])->name('billing.plans.edit');
+            Route::put('/billing/plans/{plan}', [Admin\PlanController::class, 'update'])->name('billing.plans.update');
+            Route::delete('/billing/plans/{plan}', [Admin\PlanController::class, 'destroy'])->name('billing.plans.destroy');
+            Route::post('/billing/plans/{plan}/toggle', [Admin\PlanController::class, 'toggle'])->name('billing.plans.toggle');
+
+            Route::get('/billing/gateways', [Admin\PaymentGatewayController::class, 'index'])->name('billing.gateways.index');
+            Route::get('/billing/gateways/{gateway}/edit', [Admin\PaymentGatewayController::class, 'edit'])->name('billing.gateways.edit');
+            Route::put('/billing/gateways/{gateway}', [Admin\PaymentGatewayController::class, 'update'])->name('billing.gateways.update');
+            Route::post('/billing/gateways/{gateway}/toggle', [Admin\PaymentGatewayController::class, 'toggle'])->name('billing.gateways.toggle');
+
+            Route::get('/billing/payments', [Admin\PaymentController::class, 'index'])->name('billing.payments.index');
+            Route::get('/billing/payments/{payment}', [Admin\PaymentController::class, 'show'])->name('billing.payments.show');
+            Route::post('/billing/payments/{payment}/refund', [Admin\PaymentController::class, 'refund'])->name('billing.payments.refund');
+            Route::post('/billing/payments/{payment}/reconcile', [Admin\PaymentController::class, 'reconcile'])->name('billing.payments.reconcile');
+            Route::get('/billing/payments/{payment}/invoice', [Admin\PaymentController::class, 'invoice'])->name('billing.payments.invoice');
 
             Route::get('/emails', [Admin\EmailTemplateController::class, 'index'])->name('emails.index');
             Route::get('/emails/create', [Admin\EmailTemplateController::class, 'create'])->name('emails.create');
@@ -146,13 +167,23 @@ Route::middleware('public.host')->group(function () {
 
     /*
     |----------------------------------------------------------------------
+    | Payment gateway callbacks and webhooks (signature verified server-side)
+    |----------------------------------------------------------------------
+    */
+    Route::post('/payments/webhook/{code}', [PaymentWebhookController::class, 'webhook'])
+        ->middleware('throttle:300,1')->name('payments.webhook');
+    Route::get('/payments/return/{code}', [PaymentWebhookController::class, 'return'])
+        ->middleware('throttle:120,1')->name('payments.return');
+
+    /*
+    |----------------------------------------------------------------------
     | Customer authentication
     |----------------------------------------------------------------------
     */
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login.attempt');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-    Route::post('/register', [AuthController::class, 'store'])->middleware('throttle:5,1')->name('register.store');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1')->name('register.store');
     Route::get('/forgot-password', [PasswordResetController::class, 'request'])->name('password.request');
     Route::post('/forgot-password', [PasswordResetController::class, 'email'])->middleware('throttle:5,1')->name('password.email');
     Route::get('/reset-password/{token}', [PasswordResetController::class, 'reset'])->name('password.reset');
@@ -190,6 +221,10 @@ Route::middleware('public.host')->group(function () {
         Route::get('/settings', [DashboardController::class, 'show'])->defaults('page', 'settings')->name('dashboard.settings');
 
         Route::post('/projects/{project}/select', [DashboardController::class, 'selectProject'])->name('dashboard.project.select');
+
+        Route::post('/billing/checkout', [BillingController::class, 'checkout'])
+            ->middleware('throttle:20,1')->name('dashboard.billing.checkout');
+        Route::get('/billing/invoices/{invoice}', [BillingController::class, 'invoice'])->name('dashboard.billing.invoice');
     });
 
     /*

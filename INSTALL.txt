@@ -58,9 +58,17 @@ the installer, for example:
 The redirect happens before Laravel boots, so a missing APP_KEY is not a problem. If you
 land on a 500 page instead, vendor/ is missing or storage/ is not writable.
 
-STEP 4 - COMPLETE THE FORM
---------------------------
-The single form asks for:
+STEP 4 - COMPLETE THE WIZARD
+----------------------------
+The installer is a six-step guided flow. Each step is checked before it lets you
+continue, and the install itself streams its progress to the browser:
+
+    1. Welcome ....... server checks and what the installer will do
+    2. Site .......... site name and full application URL
+    3. Administrator . name, email and password for the first super administrator
+    4. Admin panel ... dedicated subdomain, or /admin on the same host
+    5. Database ...... SQLite (recommended, no setup) or MySQL/MariaDB
+    6. Review ........ summary of every choice, with an edit link per step
 
     Site name ......... APP_NAME, site title and email sender
     Application URL ... full origin, e.g. https://example.com or http://localhost/mira
@@ -77,10 +85,14 @@ The installer then:
 2. provisions the database,
 3. replaces the bundled placeholder administrator with the account you entered,
 4. writes storage/installed.lock,
-5. deletes install/ and public/install/,
+5. deletes install/ and public/install/ (the first normal request also removes any
+   folder a Windows host kept locked during installation),
 6. shows the admin sign-in URL.
 
 No demo credentials are printed on the login screen.
+
+In path mode the final step states that the administrator is created as both an
+administrator and a customer, so the same email and password also open /app.
 
 STEP 5 - CHOOSE THE ADMIN URL
 -----------------------------
@@ -142,6 +154,41 @@ Confirm:
 - Settings -> General/OAuth/Email contain your real site name, sender and credentials.
 - HTTPS is active, APP_URL uses https and SESSION_SECURE_COOKIE=true.
 - Optional: restrict the panel with ADMIN_ALLOWED_IPS.
+- Keep your .env / APP_KEY backed up: payment gateway credentials are encrypted with it.
+
+PAYMENT GATEWAYS (OPTIONAL)
+---------------------------
+Mira ships with 3 plans (Free, Growth, Scale) and 7 disabled sandbox gateways:
+Stripe, PayPal, Razorpay, Paystack, SSLCommerz, bKash and Nagad. There is no
+simulated checkout page. For a local demo with real Stripe test checkout, set
+STRIPE_TEST_SECRET_KEY, STRIPE_TEST_PUBLISHABLE_KEY and
+STRIPE_TEST_WEBHOOK_SECRET before running DemoSeeder, then pay with test card
+4242 4242 4242 4242.
+
+Admin -> Billing:
+- Plans: edit prices, currencies, yearly prices, daily limits, features and
+  Landing page / Pricing page visibility. The default fallback plan must stay
+  free and active. Public pricing cards load dynamically from these flags.
+- Payment gateways: enter provider credentials, choose charge currency, exchange
+  rate and mode (Sandbox or Live), then enable. Secret fields are write-only.
+- Payments: inspect transactions, invoices and gateway events, press Reconcile,
+  or issue full/partial refunds.
+
+Webhook URL for Stripe, PayPal, Razorpay, Paystack and SSLCommerz (copy the exact
+URL from the gateway editor; it follows APP_URL including any subfolder):
+
+    https://your-domain.com/payments/webhook/{code}
+
+Register it on the public host in the provider dashboard with the events listed
+in docs/billing.md. Return URLs (/payments/return/{code}) are sent by Mira and
+need no setup. bKash and Nagad have no webhooks; Mira verifies returns by querying
+the provider and reconciles pending payments with the billing task.
+
+Before switching a gateway to Live:
+1. Serve the public site over HTTPS and set APP_URL to the exact public origin.
+2. Run a full sandbox checkout, invoice check, webhook delivery and full refund.
+3. Enter live credentials, update the provider webhook if it has separate
+   sandbox/live endpoints, switch Mode to Live and enable the gateway.
 
 STEP 8 - CRON (OPTIONAL BUT RECOMMENDED)
 ----------------------------------------
@@ -153,7 +200,13 @@ Add it as a daily cron job in cPanel/Plesk (Cron Jobs), or use:
 
     wget -q -O /dev/null "https://your-domain.com/cron/TOKEN"
 
-Tasks: maintenance (prunes old logs), backup (database snapshot), cache (flush caches).
+Tasks: maintenance (prunes old logs), backup (database snapshot), billing
+(reconcile pending payments and downgrade lapsed plans), cache (flush caches).
+If you sell plans, also schedule the billing task every 15 minutes:
+
+    https://your-domain.com/cron/TOKEN?task=billing
+
+If the panel only allows daily jobs, run billing at least once a day.
 On a VPS, one crontab entry is enough:
 
     * * * * * cd /path/to/mira && php artisan schedule:run >> /dev/null 2>&1
@@ -227,6 +280,6 @@ Google error "invalid_request" / non-public domain:
 
 Installer failures are appended to storage/logs/installer.log.
 
-More documentation is in docs/ (setup.md, operations.md, security.md, cms.md, seo.md,
-api.md) and inside Admin -> Developer guide. After the site is live you may delete this
-file; the application does not need it.
+More documentation is in docs/ (setup.md, billing.md, operations.md, security.md, cms.md,
+seo.md, api.md) and inside Admin -> Developer guide. After the site is live you may delete
+this file; the application does not need it.

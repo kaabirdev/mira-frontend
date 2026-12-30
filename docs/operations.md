@@ -1,8 +1,9 @@
 # Email, backups, social sign-in and cron
 
 This guide covers the operational features that do not need a deploy: transactional email
-templates, configuration and database backups, Google/GitHub sign-in, and scheduled tasks.
-Everything here works on shared hosting without a terminal.
+templates, configuration and database backups, Google/GitHub sign-in, scheduled tasks and
+payment reconciliation. Everything here works on shared hosting without a terminal. Payment
+gateway configuration, webhooks and refunds are covered in [billing.md](billing.md).
 
 ## 1. Email templates
 
@@ -88,7 +89,9 @@ or to restore after an accidental edit. The import is wrapped in a database tran
 returns per-section counts, which are also written to the audit log.
 
 Format identifier: `mira-config`, version `1`. Files from a newer version are rejected rather
-than partially applied.
+than partially applied. Billing records — plans, gateways, payments, subscriptions, refunds
+and invoices — are not part of the configuration file; use a database backup to move or
+restore them.
 
 The file is also useful in version control — review the diff between environments before
 importing.
@@ -108,17 +111,20 @@ Restore:
   it through your panel's file manager), then clear caches.
 - MySQL/MariaDB: import the `.sql` file through phpMyAdmin or your panel.
 
-The database contains password hashes, API key hashes and customer data. Store downloads
-securely and delete them when finished.
+The database contains password hashes, API key hashes, customer data and encrypted payment
+gateway credentials. Gateway credentials can only be decrypted with the same `APP_KEY`, so
+keep `APP_KEY` backed up with the database; changing it means re-entering gateway credentials.
+Store downloads securely and delete them when finished.
 
 ### Reset to a clean install
 
 Super administrators can use **Admin → Backups → Reset database**. It truncates every table
 except `migrations`, `admins` and `sessions`, then runs `InstallSeeder`, so the site is rebuilt
-with the default pages, settings, menus and email templates. Administrator accounts, their
-passwords and the current session survive; customers, projects, subscribers, notifications,
-deliveries, API keys, webhooks, audit history and OAuth credentials do not. The confirmation
-field requires typing `RESET`.
+with the default pages, settings, menus, email templates, three plans and seven disabled
+sandbox gateways. Administrator accounts, their passwords and the current session survive;
+customers, projects, subscribers, notifications, deliveries, API keys, webhooks, payments,
+subscriptions, refunds, invoices, gateway credentials, audit history and OAuth credentials do
+not. The confirmation field requires typing `RESET`.
 
 Always download the database and configuration first. On the command line the equivalent
 destructive reset is `php artisan migrate:fresh --seed`, but that also removes administrators
@@ -154,15 +160,17 @@ and should never run against production.
 
 ## 5. Scheduled tasks
 
-Three whitelisted tasks run through `App\Support\CronRunner`:
+Four whitelisted tasks run through `App\Support\CronRunner`:
 
 | Task | Default schedule | Purpose |
 | --- | --- | --- |
 | `maintenance` | daily 02:15 | prune deliveries, webhook attempts, audit rows, email logs and reset tokens |
 | `backup` | daily 02:45 | write a database snapshot and prune old ones |
+| `billing` | every 15 minutes | expire stale checkouts, reconcile pending gateway payments and downgrade lapsed subscriptions |
 | `cache` | Mondays 03:15 | flush page, settings and navigation caches |
 
 Retention is configurable under **Settings → Backup** and **Settings → Maintenance**.
+Reconciliation details are in [billing.md](billing.md).
 
 ### Terminal / VPS
 
@@ -177,6 +185,7 @@ Run a task directly when needed:
 ```bash
 php artisan mira:run-task all
 php artisan mira:run-task maintenance
+php artisan mira:run-task billing
 ```
 
 ### Shared hosting
@@ -186,6 +195,7 @@ Copy the URL from **Admin → Cron & tasks**:
 ```text
 https://your-domain/cron/TOKEN
 https://your-domain/cron/TOKEN?task=backup
+https://your-domain/cron/TOKEN?task=billing
 ```
 
 Add it as a daily cron job in cPanel/Plesk, either as a URL job or with:
@@ -194,10 +204,12 @@ Add it as a daily cron job in cPanel/Plesk, either as a URL job or with:
 wget -q -O /dev/null "https://your-domain/cron/TOKEN"
 ```
 
-The response is JSON with `ok`, `ran_at` and per-task status/duration/output. An invalid token
-returns 404; the route is throttled to 20 requests per minute. Rotate the token from the same
-page if it is exposed. Only these three task names are accepted — the endpoint cannot run
-arbitrary Artisan commands.
+If you sell plans, also schedule `?task=billing` every 15 minutes when the panel allows
+sub-hour schedules; otherwise run it at least daily. The response is JSON with `ok`,
+`ran_at` and per-task status/duration/output. An invalid token returns 404; the route is
+throttled to 20 requests per minute. Rotate the token from the same page if it is exposed.
+Only the four whitelisted task names (`maintenance`, `backup`, `billing`, `cache`) are
+accepted — the endpoint cannot run arbitrary Artisan commands.
 
 ### Windows
 
@@ -247,3 +259,5 @@ php artisan up
 | Database download unavailable | Only SQLite and MySQL/MariaDB are supported; use the hosting panel for other drivers. |
 | Cron returns 404 | Token mismatch. Copy the URL again or rotate the token. |
 | Backup task fails on SQLite | `storage/app/backups` must be writable and the database file must exist on disk. |
+| Pending payments or lapsed plans are not updating | Schedule the `billing` task every 15 minutes (or click **Reconcile** on the payment). Check `payment_events` and the webhook configuration in [billing.md](billing.md). |
+| Gateway credentials stopped working after moving hosts | `APP_KEY` changed. Restore the original key or re-enter the gateway credentials under **Billing → Payment gateways**. |

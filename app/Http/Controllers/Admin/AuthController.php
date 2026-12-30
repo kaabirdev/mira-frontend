@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
+use App\Support\AdminArea;
 use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -59,7 +60,16 @@ class AuthController extends Controller
 
         AuditLogger::log('auth.login', 'Admin signed in', $admin);
 
-        return redirect()->intended(route('admin.dashboard'));
+        // The customer area shares the session, so url.intended may point at a
+        // customer page (for example /app). Never send an administrator there:
+        // only honour intended URLs that belong to the admin panel.
+        $intended = $request->session()->pull('url.intended');
+
+        if (is_string($intended) && $intended !== '' && AdminArea::isAdminUrl($intended)) {
+            return redirect()->to($intended);
+        }
+
+        return redirect()->route('admin.dashboard');
     }
 
     public function logout(Request $request)

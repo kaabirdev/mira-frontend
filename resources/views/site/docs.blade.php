@@ -44,8 +44,13 @@
     <!-- Docs navigation -->
     <aside class="lg:w-[232px] lg:shrink-0">
       <div class="lg:sticky lg:top-24">
+        <button type="button" class="hidden w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-left text-[12.5px] text-muted shadow-card transition hover:border-line-strong hover:bg-sunken lg:flex" data-docs-search-open>
+          <i data-lucide="search" class="size-3.5"></i>
+          <span class="flex-1">Search docs&hellip;</span>
+          <span class="kbd js-docs-kbd">Ctrl K</span>
+        </button>
         <label for="docs-filter" class="sr-only">Filter documentation sections</label>
-        <div class="relative hidden lg:block">
+        <div class="relative mt-2.5 hidden lg:block">
           <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted"></i>
           <input id="docs-filter" type="search" class="input h-9 pl-9 text-[13px]" placeholder="Filter sections&hellip;" autocomplete="off" spellcheck="false" aria-controls="docs-nav">
         </div>
@@ -92,6 +97,7 @@
         <h1 class="mt-4 text-[32px] font-semibold leading-tight tracking-[-0.04em] text-ink sm:text-[38px]">{{ $page->title }}</h1>
         <p class="mt-3 max-w-2xl text-[14px] leading-relaxed text-sub">{{ $page->excerpt }}</p>
         <div class="mt-6 flex flex-wrap items-center gap-2">
+          <button type="button" class="btn btn-secondary btn-sm" data-docs-search-open><i data-lucide="search" class="size-3.5"></i>Search docs<span class="kbd js-docs-kbd">Ctrl K</span></button>
           @if (! empty($sections))
             <a href="#{{ $sections[0]['id'] }}" class="btn btn-primary btn-sm">Quickstart<i data-lucide="arrow-right" class="size-3.5"></i></a>
           @endif
@@ -144,6 +150,28 @@
     </aside>
   </div>
 </main>
+
+<dialog id="docs-search" class="modal !max-w-2xl" aria-labelledby="docs-search-title"
+        data-home-url="{{ page_url('home') }}"
+        data-docs-url="{{ request()->url() }}"
+        data-status-url="{{ page_url('status') }}"
+        data-dashboard-url="{{ route('dashboard') }}"
+        data-keys-url="{{ route('dashboard.keys') }}"
+        data-api-base="{{ $apiBase }}">
+  <h2 id="docs-search-title" class="sr-only">Search documentation and actions</h2>
+  <div class="flex items-center gap-2 border-b border-line px-4">
+    <i data-lucide="search" class="size-4 shrink-0 text-muted"></i>
+    <label for="docs-search-input" class="sr-only">Search documentation sections and actions</label>
+    <input id="docs-search-input" class="palette-input" type="text" placeholder="Search sections or run an action&hellip;" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="docs-search-results">
+    <span class="kbd shrink-0">ESC</span>
+  </div>
+  <div id="docs-search-results" class="max-h-[360px] overflow-y-auto p-2" role="listbox" aria-label="Documentation results"></div>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line bg-sunken/50 px-4 py-2 text-[11px] text-muted">
+    <span class="flex items-center gap-1"><span class="kbd">&uarr;</span><span class="kbd">&darr;</span>navigate</span>
+    <span class="flex items-center gap-1"><span class="kbd">&crarr;</span>select</span>
+    <span class="ml-auto hidden items-center gap-1 sm:flex"><span class="kbd">Ctrl</span><span class="kbd">K</span>anywhere</span>
+  </div>
+</dialog>
 @endsection
 
 @push('scripts')

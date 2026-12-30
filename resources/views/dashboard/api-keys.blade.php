@@ -1,5 +1,10 @@
 @extends('layouts.dashboard', ['pageTitle' => 'API keys'])
 
+@php
+  $keyCount = count($data['apiKeys']);
+  $activeKeyCount = collect($data['apiKeys'])->where('status', 'active')->count();
+@endphp
+
 @section('content')
   <main id="main" class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
     <div class="mx-auto w-full max-w-page space-y-5">
@@ -8,7 +13,7 @@
         <div>
           <div class="flex flex-wrap items-center gap-2.5">
             <h1 class="text-[24px] font-semibold leading-tight tracking-[-0.03em]">API keys</h1>
-            <span class="badge badge-neutral">4 keys</span>
+            <span class="badge badge-neutral">{{ number_format($keyCount) }} {{ \Illuminate\Support\Str::plural('key', $keyCount) }}</span>
           </div>
           <p class="mt-1.5 text-[13.5px] text-muted">Project-scoped credentials for server and browser integrations.</p>
         </div>
@@ -39,7 +44,7 @@
         <div class="card-header">
           <div>
             <h2 id="keys-title" class="card-title">Project keys</h2>
-            <p class="card-sub">4 keys &middot; 3 active</p>
+            <p class="card-sub">{{ number_format($keyCount) }} {{ \Illuminate\Support\Str::plural('key', $keyCount) }} &middot; {{ number_format($activeKeyCount) }} active</p>
           </div>
           <div class="flex items-center gap-2">
             <span class="hidden items-center gap-1.5 text-[11px] text-muted sm:inline-flex"><span class="dot text-success"></span>Live</span>

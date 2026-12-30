@@ -49,6 +49,7 @@
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#ssl">HTTPS</a>
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#oauth">OAuth &amp; social login</a>
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#api">api. subdomain</a>
+          <a class="sidebar-link !py-1.5 !text-[12px]" href="#payments">Payments &amp; webhooks</a>
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#cron">Cron</a>
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#updates">Updates</a>
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#troubleshooting">Troubleshooting</a>
@@ -170,7 +171,7 @@ ADMIN_HOST=admin.mira.localhost</pre>
                 <li>Delete <code class="inline-code">install/</code> and <code class="inline-code">public/install/</code> if they remain</li>
                 <li>Keep <code class="inline-code">.env</code> outside the web root when possible</li>
                 <li>Run the installer over HTTPS when the certificate is ready</li>
-                <li>Schedule the daily cron (below)</li>
+                <li>Schedule the daily cron (below), plus 15-minute billing if you sell plans</li>
               </ul>
             </div>
           </div>
@@ -315,23 +316,48 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]</pre>
         </div>
       </section>
 
+      <section id="payments" class="card scroll-mt-24">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Payments and webhooks</h2>
+            <p class="card-sub">Hosted checkout drivers, inbound webhooks and billing reconciliation.</p>
+          </div>
+        </div>
+        <div class="card-body space-y-4 text-[13px] leading-relaxed text-sub">
+          <p>Billing lives under <strong>Admin &rarr; Billing</strong> and in <code class="inline-code">app/Support/Payments</code>. <code class="inline-code">GatewayManager</code> resolves a <code class="inline-code">PaymentGateway</code> to one of seven drivers (Stripe, PayPal, Razorpay, Paystack, SSLCommerz, bKash, Nagad); <code class="inline-code">PaymentService</code> owns checkout, verified returns, webhook processing, entitlements, invoices and refunds. Credentials are stored encrypted with <code class="inline-code">APP_KEY</code>, so back up <code class="inline-code">APP_KEY</code> with the database.</p>
+          <div class="rounded-lg border border-line bg-sunken/40 p-3.5 text-[12px] leading-relaxed">
+            <p class="font-medium text-ink">Inbound endpoint (public host)</p>
+            <code class="inline-code mt-2 block break-all">{{ $publicUrl }}/payments/webhook/{code}</code>
+            <p class="mt-2">The path is excluded from CSRF in <code class="inline-code">bootstrap/app.php</code>; each driver verifies the provider signature (or SSLCommerz server validation) on the raw body. Verified events are stored in <code class="inline-code">payment_events</code> and deduplicated by gateway event id. Invalid signatures return <code class="inline-code">400</code>, unknown/disabled gateways return <code class="inline-code">404</code>, and bKash/Nagad reject inbound webhooks. Return URLs use <code class="inline-code">/payments/return/{code}?payment={reference}</code> and are verified server-to-server.</p>
+          </div>
+          <ul class="list-disc space-y-1.5 pl-5">
+            <li>The webhook endpoint must reach the public host, not the admin panel. If Mira is in a subfolder, include it in <code class="inline-code">APP_URL</code>.</li>
+            <li>Stripe verifies <code class="inline-code">t</code>/<code class="inline-code">v1</code> signatures with the webhook secret and replay tolerance; PayPal verifies via its API using the stored webhook ID; Razorpay and Paystack use HMAC signatures; SSLCommerz validates through <code class="inline-code">validationserverAPI.php</code>.</li>
+            <li>A verified paid webhook can promote a cancelled or failed payment, but a late failure event never downgrades a paid payment. Amount and currency must match the stored payment before activation.</li>
+            <li>bKash and Nagad are verified by querying the provider on return and by the <code class="inline-code">billing</code> task, which reconciles recent pending payments.</li>
+            <li>Refunds are issued from the payment detail page; pending refunds reserve the refundable balance, and webhook refunds settle pending refunds or record external refunds. A full refund cancels the subscription and downgrades the project to the default plan.</li>
+          </ul>
+        </div>
+      </section>
+
       <section id="cron" class="card scroll-mt-24">
         <div class="card-header">
           <div>
             <h2 class="card-title">Cron and scheduled tasks</h2>
-            <p class="card-sub">Maintenance, backups and cache rebuilds.</p>
+            <p class="card-sub">Maintenance, backups, billing reconciliation and cache rebuilds.</p>
           </div>
         </div>
         <div class="card-body space-y-4 text-[13px] leading-relaxed text-sub">
-          <p><span class="font-semibold text-ink">VPS or dedicated server.</span> One crontab entry runs everything via the Laravel scheduler:</p>
+          <p><span class="font-semibold text-ink">VPS or dedicated server.</span> One crontab entry runs everything via the Laravel scheduler, including the <code class="inline-code">billing</code> task every 15 minutes:</p>
 <pre class="overflow-x-auto rounded-lg border border-line bg-sunken/60 p-3 font-mono text-[10.5px] leading-relaxed text-sub">* * * * * cd /var/www/mira &amp;&amp; php artisan schedule:run &gt;&gt; /dev/null 2&gt;&amp;1</pre>
           <p><span class="font-semibold text-ink">Shared hosting without SSH.</span> Generate or rotate the token under <a class="link" href="{{ route('admin.system.index') }}">Cron &amp; tasks</a> and call the URL once a day from the panel's Cron Jobs screen:</p>
           @if ($cronToken !== '')
 <pre class="overflow-x-auto rounded-lg border border-line bg-sunken/60 p-3 font-mono text-[10.5px] leading-relaxed text-sub">{{ $publicUrl }}/cron/{{ $cronToken }}</pre>
+<p>If you sell plans and the panel allows sub-hour jobs, also call <code class="inline-code">{{ $publicUrl }}/cron/{{ $cronToken }}?task=billing</code> every 15 minutes, or at least once a day.</p>
           @else
             <p class="text-[12px] text-muted">No cron token exists yet. Open <a class="link" href="{{ route('admin.system.index') }}">Cron &amp; tasks</a> and generate one, then return here for the exact URL.</p>
           @endif
-          <p>The tasks run in this order: maintenance, database backup, cache rebuild. A JSON response containing <code class="inline-code">"ok":true</code> confirms the run.</p>
+          <p>The tasks are maintenance, database backup, billing reconciliation and cache rebuild. The <code class="inline-code">billing</code> task expires stale checkouts, reconciles up to 50 recent pending payments per gateway, expires lapsed subscriptions and downgrades projects to the default plan. You can also run <code class="inline-code">php artisan mira:run-task billing</code> manually. A JSON response containing <code class="inline-code">"ok":true</code> confirms a web cron run.</p>
         </div>
       </section>
 
@@ -378,6 +404,9 @@ php artisan up</pre>
                 ['Google shows invalid_request for mira.localhost', 'Google rejects *.localhost and *.test redirect hosts. Test OAuth at http://localhost/mira or http://127.0.0.1/mira, or use a real HTTPS domain.'],
                 ['Mixed content warnings', 'APP_URL must use https after TLS is enabled. Set SESSION_SECURE_COOKIE=true. If a proxy terminates TLS, forward X-Forwarded-Proto.'],
                 ['Cron URL returns 403/404', 'The token is wrong or the route is throttled. Rotate the token and use the exact URL shown under Cron & tasks.'],
+                ['Payment webhook returns 400/404', 'A 400 means signature or payload verification failed: confirm the webhook secret/ID and exact public-host URL. A 404 means the gateway code is unknown or disabled. Check payment_events under Billing -> Payments.'],
+                ['Pending payments or lapsed plans do not update', 'Schedule the billing task every 15 minutes via the scheduler or ?task=billing, or press Reconcile on the payment. Check Cron & tasks for the latest billing run.'],
+                ['Gateway credentials stopped working after moving hosts', 'APP_KEY changed, so encrypted credentials cannot be decrypted. Restore the original APP_KEY or re-enter credentials under Billing -> Payment gateways.'],
             ] as [$problem, $fix])
               <div class="p-3.5">
                 <p class="font-semibold text-ink">{{ $problem }}</p>
@@ -403,7 +432,9 @@ php artisan up</pre>
             <li><code class="inline-code">APP_DEBUG=false</code> and <code class="inline-code">APP_ENV=production</code>.</li>
             <li>HTTPS is active and <code class="inline-code">SESSION_SECURE_COOKIE=true</code>.</li>
             <li>The admin host (or <code class="inline-code">/admin</code> path) is protected by a strong password; optionally restrict it with <code class="inline-code">ADMIN_ALLOWED_IPS</code>.</li>
-            <li>Google and GitHub OAuth secrets are set only in the admin Settings screen, never committed to the repository.</li>
+            <li>Google and GitHub OAuth secrets are set only in the admin Settings screen, never committed to the repository. Payment gateway credentials are stored encrypted with <code class="inline-code">APP_KEY</code> and secret fields are write-only.</li>
+            <li>The <code class="inline-code">APP_KEY</code> is backed up securely with database snapshots; there is no way to recover encrypted gateway credentials without it.</li>
+            <li>Payment webhooks are registered on the public host (<code class="inline-code">/payments/webhook/{code}</code>) and never on the admin host; the <code class="inline-code">billing</code> task runs every 15 minutes if plans are sold.</li>
             <li>Backups run daily and are stored outside the web root when possible.</li>
             <li>Only <code class="inline-code">public/</code>, or the root with the supplied <code class="inline-code">.htaccess</code>, is web-visible. <code class="inline-code">.env</code>, <code class="inline-code">database/</code> and <code class="inline-code">storage/</code> are not downloadable.</li>
           </ul>

@@ -37,7 +37,6 @@
       <a href="{{ page_url('home') }}" class="flex items-center gap-2.5 rounded-lg" aria-label="{{ mira_brand('name', 'Mira') }} home">
         <span class="brand-mark size-8"><svg class="size-5" aria-hidden="true"><use href="#mira-mark"/></svg></span>
         <span class="text-[19px] font-bold leading-none tracking-[-0.045em] text-ink">{{ mira_brand('name', 'Mira') }}</span>
-        <span class="ml-1 hidden rounded border border-line px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-wider text-muted sm:inline">by {{ mira_brand('company', 'LazyTown') }}</span>
       </a>
       <div class="flex items-center gap-1.5">
         <button type="button" class="btn btn-ghost btn-icon" data-theme-toggle aria-label="Toggle color theme">

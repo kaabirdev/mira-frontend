@@ -19,9 +19,9 @@
             <p>Every request includes a project key as a bearer token. Keys are environment-specific and only valid for the project that created them.</p>
 
             <div class="code-block">
-              <div class="flex items-center justify-between border-b border-[#1e2a3f] px-3.5 py-2">
-                <span class="font-mono text-[10.5px] text-[#8ba0bb]">http</span>
-                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8ba0bb] transition hover:bg-[#16243a] hover:text-white" data-copy-target="#code-auth" aria-label="Copy authentication example"><i data-lucide="copy" class="size-3.5"></i></button>
+              <div class="flex items-center justify-between border-b border-line px-3.5 py-2">
+                <span class="font-mono text-[10.5px] text-muted">http</span>
+                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-sunken hover:text-white" data-copy-target="#code-auth" aria-label="Copy authentication example"><i data-lucide="copy" class="size-3.5"></i></button>
               </div>
               <pre id="code-auth"><code><span class="token-fn">Authorization</span>: Bearer mira_sk_live_<span class="token-key">&hellip;</span>
 <span class="token-fn">Content-Type</span>: application/json
@@ -76,9 +76,9 @@
             <h3>1. Create a project and secret key</h3>
             <p>In the dashboard, create a project and generate a secret key with the <code class="inline-code">notifications:send</code> and <code class="inline-code">subscribers:write</code> scopes. Copy the key once, then store it in your server environment:</p>
             <div class="code-block">
-              <div class="flex items-center justify-between border-b border-[#1e2a3f] px-3.5 py-2">
-                <span class="font-mono text-[10.5px] text-[#8ba0bb]">.env</span>
-                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8ba0bb] transition hover:bg-[#16243a] hover:text-white" data-copy-target="#code-env" aria-label="Copy environment variable example"><i data-lucide="copy" class="size-3.5"></i></button>
+              <div class="flex items-center justify-between border-b border-line px-3.5 py-2">
+                <span class="font-mono text-[10.5px] text-muted">.env</span>
+                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-sunken hover:text-white" data-copy-target="#code-env" aria-label="Copy environment variable example"><i data-lucide="copy" class="size-3.5"></i></button>
               </div>
               <pre id="code-env"><code><span class="token-key">MIRA_SECRET</span>=mira_sk_live_<span class="token-str">&hellip;</span>
 <span class="token-key">MIRA_PUBLISHABLE</span>=mira_pk_live_<span class="token-str">&hellip;</span></code></pre>
@@ -87,9 +87,9 @@
             <h3>2. Register a subscriber</h3>
             <p>Browser clients obtain a PushSubscription from the service worker and send it to your backend. Register it with Mira using the publishable key, or proxy the call through your server.</p>
             <div class="code-block">
-              <div class="flex items-center justify-between border-b border-[#1e2a3f] px-3.5 py-2">
-                <span class="font-mono text-[10.5px] text-[#8ba0bb]">curl</span>
-                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8ba0bb] transition hover:bg-[#16243a] hover:text-white" data-copy-target="#code-subscriber" aria-label="Copy subscriber example"><i data-lucide="copy" class="size-3.5"></i></button>
+              <div class="flex items-center justify-between border-b border-line px-3.5 py-2">
+                <span class="font-mono text-[10.5px] text-muted">curl</span>
+                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-sunken hover:text-white" data-copy-target="#code-subscriber" aria-label="Copy subscriber example"><i data-lucide="copy" class="size-3.5"></i></button>
               </div>
               <pre id="code-subscriber"><code><span class="token-fn">curl</span> -X POST https://api.lazytown.dev/v1/subscribers \
   -H <span class="token-str">"Authorization: Bearer mira_sk_live_&hellip;"</span> \
@@ -109,9 +109,9 @@
             <h3>3. Send a notification</h3>
             <p>Target everyone, a saved segment or specific subscriber IDs. The request returns <code class="inline-code">202 Accepted</code> once quota is reserved and jobs are queued &mdash; not when a device displays it.</p>
             <div class="code-block">
-              <div class="flex items-center justify-between border-b border-[#1e2a3f] px-3.5 py-2">
-                <span class="font-mono text-[10.5px] text-[#8ba0bb]">curl</span>
-                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8ba0bb] transition hover:bg-[#16243a] hover:text-white" data-copy-target="#code-send" aria-label="Copy notification example"><i data-lucide="copy" class="size-3.5"></i></button>
+              <div class="flex items-center justify-between border-b border-line px-3.5 py-2">
+                <span class="font-mono text-[10.5px] text-muted">curl</span>
+                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-sunken hover:text-white" data-copy-target="#code-send" aria-label="Copy notification example"><i data-lucide="copy" class="size-3.5"></i></button>
               </div>
               <pre id="code-send"><code><span class="token-fn">curl</span> -X POST https://api.lazytown.dev/v1/notifications \
   -H <span class="token-str">"Authorization: Bearer mira_sk_live_&hellip;"</span> \
@@ -162,9 +162,9 @@
             <h3>Browser registration</h3>
             <p>Serve your service worker, request permission from a user gesture, then forward the subscription to your backend. Never expose a secret key in client code.</p>
             <div class="code-block">
-              <div class="flex items-center justify-between border-b border-[#1e2a3f] px-3.5 py-2">
-                <span class="font-mono text-[10.5px] text-[#8ba0bb]">javascript</span>
-                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8ba0bb] transition hover:bg-[#16243a] hover:text-white" data-copy-target="#code-browser" aria-label="Copy browser registration example"><i data-lucide="copy" class="size-3.5"></i></button>
+              <div class="flex items-center justify-between border-b border-line px-3.5 py-2">
+                <span class="font-mono text-[10.5px] text-muted">javascript</span>
+                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-sunken hover:text-white" data-copy-target="#code-browser" aria-label="Copy browser registration example"><i data-lucide="copy" class="size-3.5"></i></button>
               </div>
               <pre id="code-browser"><code><span class="token-fn">const</span> registration = <span class="token-fn">await</span> navigator.serviceWorker.register(<span class="token-str">'/sw.js'</span>);
 <span class="token-fn">const</span> permission = <span class="token-fn">await</span> Notification.requestPermission();
@@ -260,9 +260,9 @@
             <h2>Delivery logs</h2>
             <p>Delivery records are immutable. Each row describes one target device for one notification, including the provider response.</p>
             <div class="code-block">
-              <div class="flex items-center justify-between border-b border-[#1e2a3f] px-3.5 py-2">
-                <span class="font-mono text-[10.5px] text-[#8ba0bb]">http</span>
-                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8ba0bb] transition hover:bg-[#16243a] hover:text-white" data-copy-target="#code-deliveries" aria-label="Copy delivery logs request"><i data-lucide="copy" class="size-3.5"></i></button>
+              <div class="flex items-center justify-between border-b border-line px-3.5 py-2">
+                <span class="font-mono text-[10.5px] text-muted">http</span>
+                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-sunken hover:text-white" data-copy-target="#code-deliveries" aria-label="Copy delivery logs request"><i data-lucide="copy" class="size-3.5"></i></button>
               </div>
               <pre id="code-deliveries"><code><span class="token-fn">GET</span> https://api.lazytown.dev/v1/deliveries?notification=ntf_01JCH4K9X2&amp;status=failed&amp;limit=50
 
@@ -294,9 +294,9 @@
             <h2>Errors</h2>
             <p>Errors use a single JSON envelope. Always branch on <code class="inline-code">error.code</code>, not the human-readable message.</p>
             <div class="code-block">
-              <div class="flex items-center justify-between border-b border-[#1e2a3f] px-3.5 py-2">
-                <span class="font-mono text-[10.5px] text-[#8ba0bb]">json</span>
-                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8ba0bb] transition hover:bg-[#16243a] hover:text-white" data-copy-target="#code-error" aria-label="Copy error example"><i data-lucide="copy" class="size-3.5"></i></button>
+              <div class="flex items-center justify-between border-b border-line px-3.5 py-2">
+                <span class="font-mono text-[10.5px] text-muted">json</span>
+                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-sunken hover:text-white" data-copy-target="#code-error" aria-label="Copy error example"><i data-lucide="copy" class="size-3.5"></i></button>
               </div>
               <pre id="code-error"><code>{
   <span class="token-key">"error"</span>: {
@@ -347,9 +347,9 @@
 
             <h3>Headers</h3>
             <div class="code-block">
-              <div class="flex items-center justify-between border-b border-[#1e2a3f] px-3.5 py-2">
-                <span class="font-mono text-[10.5px] text-[#8ba0bb]">http</span>
-                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8ba0bb] transition hover:bg-[#16243a] hover:text-white" data-copy-target="#code-webhook-headers" aria-label="Copy webhook headers"><i data-lucide="copy" class="size-3.5"></i></button>
+              <div class="flex items-center justify-between border-b border-line px-3.5 py-2">
+                <span class="font-mono text-[10.5px] text-muted">http</span>
+                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-sunken hover:text-white" data-copy-target="#code-webhook-headers" aria-label="Copy webhook headers"><i data-lucide="copy" class="size-3.5"></i></button>
               </div>
               <pre id="code-webhook-headers"><code><span class="token-fn">Mira-Event</span>: notification.accepted
 <span class="token-fn">Mira-Event-Id</span>: evt_01JCH9
@@ -359,9 +359,9 @@
 
             <h3>Payload</h3>
             <div class="code-block">
-              <div class="flex items-center justify-between border-b border-[#1e2a3f] px-3.5 py-2">
-                <span class="font-mono text-[10.5px] text-[#8ba0bb]">json</span>
-                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8ba0bb] transition hover:bg-[#16243a] hover:text-white" data-copy-target="#code-webhook-payload" aria-label="Copy webhook payload"><i data-lucide="copy" class="size-3.5"></i></button>
+              <div class="flex items-center justify-between border-b border-line px-3.5 py-2">
+                <span class="font-mono text-[10.5px] text-muted">json</span>
+                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-sunken hover:text-white" data-copy-target="#code-webhook-payload" aria-label="Copy webhook payload"><i data-lucide="copy" class="size-3.5"></i></button>
               </div>
               <pre id="code-webhook-payload"><code>{
   <span class="token-key">"id"</span>: <span class="token-str">"evt_01JCH9"</span>,
@@ -382,17 +382,17 @@
             <h3>Verify the signature</h3>
             <p>Compute HMAC-SHA256 over the string <code class="inline-code">timestamp + "." + rawBody</code> using your endpoint secret. Compare in constant time, reject timestamps older than five minutes and deduplicate on <code class="inline-code">Mira-Event-Id</code>. Respond with any <code class="inline-code">2xx</code> within 5 seconds.</p>
 
-            <div x-data="{ tab: 'php' }" class="overflow-hidden rounded-xl border border-line bg-[#0b1220]">
-              <div class="flex items-center justify-between gap-3 border-b border-[#1e2a3f] px-3 py-2">
+            <div x-data="{ tab: 'php' }" class="code-block">
+              <div class="flex items-center justify-between gap-3 border-b border-line px-3 py-2">
                 <div class="flex items-center gap-1" role="tablist" aria-label="Signature verification examples">
-                  <button type="button" class="tab-btn !text-[#8ba0bb] hover:!bg-[#16243a] hover:!text-white" role="tab" id="verify-tab-php" aria-controls="verify-panel-php" :aria-selected="tab === 'php'" @click="tab = 'php'">PHP</button>
-                  <button type="button" class="tab-btn !text-[#8ba0bb] hover:!bg-[#16243a] hover:!text-white" role="tab" id="verify-tab-node" aria-controls="verify-panel-node" :aria-selected="tab === 'node'" @click="tab = 'node'">Node.js</button>
+                  <button type="button" class="tab-btn !text-muted hover:!bg-sunken hover:!text-ink" role="tab" id="verify-tab-php" aria-controls="verify-panel-php" :aria-selected="tab === 'php'" @click="tab = 'php'">PHP</button>
+                  <button type="button" class="tab-btn !text-muted hover:!bg-sunken hover:!text-ink" role="tab" id="verify-tab-node" aria-controls="verify-panel-node" :aria-selected="tab === 'node'" @click="tab = 'node'">Node.js</button>
                 </div>
-                <span class="font-mono text-[10px] text-[#7c8ba1]">HMAC-SHA256</span>
+                <span class="font-mono text-[10px] text-muted">HMAC-SHA256</span>
               </div>
               <div class="p-3.5">
                 <div id="verify-panel-php" role="tabpanel" aria-labelledby="verify-tab-php" x-show="tab === 'php'">
-                  <pre class="overflow-x-auto font-mono text-[11px] leading-[1.8] text-[#dbe6f7]"><code><span class="token-key">$raw</span> = file_get_contents(<span class="token-str">'php://input'</span>);
+                  <pre class="overflow-x-auto font-mono text-[11px] leading-[1.8]"><code><span class="token-key">$raw</span> = file_get_contents(<span class="token-str">'php://input'</span>);
 <span class="token-key">$header</span> = <span class="token-key">$_SERVER</span>[<span class="token-str">'HTTP_MIRA_SIGNATURE'</span>];
 parse_str(str_replace(<span class="token-str">','</span>, <span class="token-str">'&amp;'</span>, <span class="token-key">$header</span>), <span class="token-key">$parts</span>);
 
@@ -405,7 +405,7 @@ parse_str(str_replace(<span class="token-str">','</span>, <span class="token-str
 <span class="token-key">$event</span> = json_decode(<span class="token-key">$raw</span>, <span class="token-key">true</span>); <span class="token-com">// after verification</span></code></pre>
                 </div>
                 <div id="verify-panel-node" role="tabpanel" aria-labelledby="verify-tab-node" x-show="tab === 'node'" x-cloak>
-                  <pre class="overflow-x-auto font-mono text-[11px] leading-[1.8] text-[#dbe6f7]"><code><span class="token-fn">const</span> crypto = require(<span class="token-str">'node:crypto'</span>);
+                  <pre class="overflow-x-auto font-mono text-[11px] leading-[1.8]"><code><span class="token-fn">const</span> crypto = require(<span class="token-str">'node:crypto'</span>);
 
 <span class="token-fn">const</span> raw = req.rawBody; <span class="token-com">// Buffer, before JSON.parse</span>
 <span class="token-fn">const</span> signature = req.get(<span class="token-str">'Mira-Signature'</span>);
@@ -442,9 +442,9 @@ parse_str(str_replace(<span class="token-str">','</span>, <span class="token-str
             <h3>Rate limits</h3>
             <p>Requests are limited per key. When a limit is exceeded the response is <code class="inline-code">429 rate_limited</code> with:</p>
             <div class="code-block">
-              <div class="flex items-center justify-between border-b border-[#1e2a3f] px-3.5 py-2">
-                <span class="font-mono text-[10.5px] text-[#8ba0bb]">response headers</span>
-                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8ba0bb] transition hover:bg-[#16243a] hover:text-white" data-copy-target="#code-ratelimit" aria-label="Copy rate limit headers"><i data-lucide="copy" class="size-3.5"></i></button>
+              <div class="flex items-center justify-between border-b border-line px-3.5 py-2">
+                <span class="font-mono text-[10.5px] text-muted">response headers</span>
+                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-sunken hover:text-white" data-copy-target="#code-ratelimit" aria-label="Copy rate limit headers"><i data-lucide="copy" class="size-3.5"></i></button>
               </div>
               <pre id="code-ratelimit"><code><span class="token-fn">X-RateLimit-Limit</span>: 120
 <span class="token-fn">X-RateLimit-Remaining</span>: 0
@@ -459,9 +459,9 @@ parse_str(str_replace(<span class="token-str">','</span>, <span class="token-str
             <h2>Pagination</h2>
             <p>List endpoints use cursor pagination. Pass <code class="inline-code">limit</code> (1&ndash;100, default 25) and the <code class="inline-code">starting_after</code> cursor from the previous response.</p>
             <div class="code-block">
-              <div class="flex items-center justify-between border-b border-[#1e2a3f] px-3.5 py-2">
-                <span class="font-mono text-[10.5px] text-[#8ba0bb]">json</span>
-                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8ba0bb] transition hover:bg-[#16243a] hover:text-white" data-copy-target="#code-pagination" aria-label="Copy pagination example"><i data-lucide="copy" class="size-3.5"></i></button>
+              <div class="flex items-center justify-between border-b border-line px-3.5 py-2">
+                <span class="font-mono text-[10.5px] text-muted">json</span>
+                <button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-sunken hover:text-white" data-copy-target="#code-pagination" aria-label="Copy pagination example"><i data-lucide="copy" class="size-3.5"></i></button>
               </div>
               <pre id="code-pagination"><code>{
   <span class="token-key">"data"</span>: [ <span class="token-com">/* &hellip; */</span> ],

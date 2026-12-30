@@ -303,7 +303,7 @@
                 },
               },
             },
-            centerLabel: { value: Mira.fmt.compact(22904), label: 'active' },
+            centerLabel: { value: Mira.fmt.compact(series.reduce((sum, row) => sum + (Number(row.value) || 0), 0)), label: 'active' },
           },
           scales: {},
         }),

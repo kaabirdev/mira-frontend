@@ -129,14 +129,9 @@ class DatabaseSeeder extends Seeder
   <div class="card"><div class="card-body"><h2 class="card-title">Signed webhooks</h2><p class="card-sub mt-2">Every event is signed with HMAC-SHA256 and a timestamp you can verify.</p></div></div>
 </div>
 HTML),
-            $this->contentPage('pricing', 'Pricing', 'pricing', 'Simple pricing that starts at zero', '1,000 free delivery units every day. No credit card, no SDK and no surprise overage charges.', 40, <<<'HTML'
-<div class="mt-8 grid gap-5 lg:grid-cols-3">
-  <div class="card"><div class="card-body"><p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Free</p><p class="mt-2 text-[36px] font-bold tracking-[-0.04em] text-ink">$0</p><p class="mt-1 text-[13px] text-muted">per month, forever</p><ul class="mt-5 space-y-2 text-[13px] text-sub"><li>1,000 delivery units / day</li><li>Web Push, FCM and APNs</li><li>7-day delivery logs</li><li>Community support</li></ul><a href="/register" class="btn btn-primary mt-6 w-full">Start free</a></div></div>
-  <div class="card ring-2 ring-primary"><div class="card-body"><p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-link">Growth</p><p class="mt-2 text-[36px] font-bold tracking-[-0.04em] text-ink">$29</p><p class="mt-1 text-[13px] text-muted">per month</p><ul class="mt-5 space-y-2 text-[13px] text-sub"><li>50,000 delivery units / month</li><li>30-day delivery logs</li><li>Signed webhooks</li><li>Email support</li></ul><a href="/register" class="btn btn-primary mt-6 w-full">Start free trial</a></div></div>
-  <div class="card"><div class="card-body"><p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Scale</p><p class="mt-2 text-[36px] font-bold tracking-[-0.04em] text-ink">Custom</p><p class="mt-1 text-[13px] text-muted">annual agreement</p><ul class="mt-5 space-y-2 text-[13px] text-sub"><li>Committed volume pricing</li><li>Extended retention</li><li>SSO and audit exports</li><li>Priority support</li></ul><a href="/contact" class="btn btn-secondary mt-6 w-full">Talk to us</a></div></div>
-</div>
-<p class="mt-6 text-[12px] text-muted">Prices are illustrative for this demo. Delivery units are counted per accepted notification, not per provider attempt.</p>
-HTML),
+            array_merge($this->contentPage('pricing', 'Pricing', 'pricing', 'Simple pricing that starts at zero', '1,000 free delivery units every day. No credit card, no SDK and no surprise overage charges.', 40, ''), [
+                'template' => 'pricing',
+            ]),
             $this->contentPage('about', 'About', 'about', 'Built by people who ship notifications', 'Mira is a product of LazyTown, a small engineering studio focused on developer infrastructure.', 50, <<<'HTML'
 <p class="text-[15px] leading-relaxed text-sub">We built Mira after maintaining the same queue, retry and quota logic in three different products. The provider integrations were never the hard part — accounting for every delivery, safely, was. Mira gives that layer to every team.</p>
 <p class="mt-4 text-[15px] leading-relaxed text-sub">The service is API-first. There is no SDK to install and no proprietary payload format to learn. If you can make an HTTP request, you can send a notification.</p>

@@ -21,11 +21,18 @@
     </div>
     <div data-field>
       <label class="label" for="password">New password</label>
-      <input id="password" name="password" type="password" class="input input-lg" autocomplete="new-password" minlength="8" required>
+      <input id="password" name="password" type="password" class="input input-lg" autocomplete="new-password" minlength="8" required data-required-message="Choose a new password.">
     </div>
     <div data-field>
       <label class="label" for="password_confirmation">Confirm new password</label>
-      <input id="password_confirmation" name="password_confirmation" type="password" class="input input-lg" autocomplete="new-password" required>
+      <input id="password_confirmation" name="password_confirmation" type="password" class="input input-lg" autocomplete="new-password" required data-required-message="Confirm your new password." aria-describedby="password-match">
+      <p id="password-match" class="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-muted" data-password-match role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span>
+        <span data-match-text>Confirm your password to check the match.</span>
+      </p>
+      @error('password_confirmation')
+        <p class="error-text" role="alert"><i data-lucide="circle-alert" class="size-3.5 shrink-0"></i><span>{{ $message }}</span></p>
+      @enderror
     </div>
     <button type="submit" class="btn btn-primary btn-lg w-full" data-submit>Update password<i data-lucide="arrow-right" class="size-4"></i></button>
   </form>

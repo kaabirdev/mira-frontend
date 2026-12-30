@@ -54,6 +54,13 @@
   --c-info: 3 105 161;
   --c-info-soft: 240 249 255;
 
+  --c-code-ink: 15 23 42;
+  --c-code-key: 194 65 12;
+  --c-code-str: 21 128 61;
+  --c-code-num: 180 83 9;
+  --c-code-com: 100 116 139;
+  --c-code-fn: 29 78 216;
+
   --sidebar-w: 264px;
   --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 }
@@ -81,6 +88,13 @@
   --c-danger-soft: 45 21 23;
   --c-info: 125 211 252;
   --c-info-soft: 10 33 47;
+
+  --c-code-ink: 229 236 246;
+  --c-code-key: 253 186 116;
+  --c-code-str: 134 239 172;
+  --c-code-num: 252 211 77;
+  --c-code-com: 148 163 184;
+  --c-code-fn: 147 197 253;
 }
 
 @layer base {
@@ -374,6 +388,12 @@
   .data-table tbody tr:last-child td {
     @apply border-b-0;
   }
+  .compact-tables .data-table thead th {
+    @apply py-2;
+  }
+  .compact-tables .data-table tbody td {
+    @apply py-2;
+  }
   .data-table .cell-main {
     @apply font-medium text-ink;
   }
@@ -393,42 +413,112 @@
     @apply mb-3 grid size-11 place-items-center rounded-xl border border-line bg-sunken text-muted;
   }
 
-  /* ---------- Code ---------- */
+  /* ---------- Code (brand translucent) ---------- */
   .code-block {
-    @apply relative overflow-hidden rounded-xl border border-[#1e2a3f] bg-[#0b1220] text-[#dbe6f7];
+    position: relative;
+    overflow: hidden;
+    border-radius: 0.9rem;
+    border: 1px solid rgb(var(--c-line) / 0.9);
+    background: linear-gradient(145deg, rgb(var(--c-primary) / 0.10), rgb(var(--c-surface) / 0.72) 45%, rgb(var(--c-accent) / 0.06));
+    color: rgb(var(--c-code-ink));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 16px 34px -24px rgb(15 23 42 / 0.35);
+    backdrop-filter: blur(14px) saturate(125%);
+    -webkit-backdrop-filter: blur(14px) saturate(125%);
+  }
+  [data-theme='dark'] .code-block {
+    border-color: rgb(var(--c-line) / 0.85);
+    background: linear-gradient(145deg, rgb(var(--c-primary) / 0.20), rgb(var(--c-surface) / 0.62) 48%, rgb(var(--c-accent) / 0.10));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 18px 40px -24px rgb(0 0 0 / 0.75);
   }
   .code-block pre {
     @apply overflow-x-auto p-4 text-[12.5px] leading-[1.75];
     font-family: 'JetBrains Mono', ui-monospace, monospace;
+    color: inherit;
   }
   .code-block code {
     font-family: inherit;
   }
+  .code-block ::selection {
+    background: rgb(var(--c-primary) / 0.25);
+    color: rgb(var(--c-ink));
+  }
+  .wrap-code .code-block pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   .inline-code {
     @apply rounded-md border border-line bg-sunken px-1.5 py-0.5 font-mono text-[0.82em] text-ink;
   }
-  .token-key { color: #93c5fd; }
-  .token-str { color: #86efac; }
-  .token-num { color: #fca5a5; }
-  .token-com { color: #7c8ba1; }
-  .token-fn { color: #c4b5fd; }
+  .token-key { color: rgb(var(--c-code-key)); }
+  .token-str { color: rgb(var(--c-code-str)); }
+  .token-num { color: rgb(var(--c-code-num)); }
+  .token-com { color: rgb(var(--c-code-com)); }
+  .token-fn { color: rgb(var(--c-code-fn)); }
+
+  /* ---------- Hover tilt ---------- */
+  .tilt {
+    --tilt-x: 0deg;
+    --tilt-y: 0deg;
+    transform: perspective(1200px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateZ(0);
+    transform-style: preserve-3d;
+    transition: transform 0.55s var(--ease), box-shadow 0.55s var(--ease);
+    will-change: transform;
+  }
+  .tilt.is-tilting {
+    transition: transform 0.08s linear;
+  }
+  .tilt::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(460px circle at var(--tilt-glare-x, 50%) var(--tilt-glare-y, 50%), rgb(147 197 253 / 0.16), transparent 62%);
+    transition: opacity 0.3s var(--ease);
+  }
+  .tilt:hover::after,
+  .tilt:focus-within::after {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tilt {
+      transform: none !important;
+      transition: none !important;
+    }
+    .tilt::after {
+      display: none;
+    }
+  }
 
   /* ---------- Dialogs & menus ---------- */
   .modal {
     @apply m-auto w-[calc(100vw-1.5rem)] max-w-lg overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink shadow-pop;
+    max-height: calc(100vh - 2rem);
     max-height: calc(100dvh - 2rem);
+  }
+  .modal[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .modal > form {
+    display: flex;
+    min-height: 0;
+    flex: 0 1 auto;
+    flex-direction: column;
+    overflow: hidden;
   }
   .modal-wide {
     @apply max-w-2xl;
   }
   .modal-header {
-    @apply flex items-start justify-between gap-4 border-b border-line px-5 py-4;
+    @apply flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 py-4;
   }
   .modal-body {
-    @apply max-h-[calc(100dvh-13rem)] overflow-y-auto px-5 py-5;
+    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5;
   }
   .modal-footer {
-    @apply flex flex-col-reverse gap-2 border-t border-line bg-sunken/50 px-5 py-3.5 sm:flex-row sm:justify-end;
+    @apply flex shrink-0 flex-col-reverse gap-2 border-t border-line bg-sunken/50 px-5 py-3.5 sm:flex-row sm:justify-end;
+    padding-bottom: calc(0.875rem + env(safe-area-inset-bottom, 0px));
   }
   dialog::backdrop {
     background: rgb(3 7 18 / 0.55);

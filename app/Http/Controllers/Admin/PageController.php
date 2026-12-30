@@ -149,9 +149,17 @@ class PageController extends Controller
             $view = 'site.default';
         }
 
+        $plans = \App\Models\Plan::query()
+            ->where('is_active', true)
+            ->where($page->template === 'pricing' ? 'show_on_pricing' : 'show_on_landing', true)
+            ->orderBy('sort')
+            ->orderBy('id')
+            ->get();
+
         return response()->view($view, [
             'page' => $page,
             'seo' => Seo::for($page),
+            'plans' => $plans,
             'preview' => true,
         ]);
     }
@@ -235,6 +243,7 @@ class PageController extends Controller
         return [
             'home' => 'Home / marketing landing',
             'default' => 'Standard content page',
+            'pricing' => 'Pricing plans (managed in Billing -> Plans)',
             'docs' => 'Documentation',
             'status' => 'System status',
         ];

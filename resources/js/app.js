@@ -125,7 +125,11 @@
       this.paginationEl = options.paginationEl ? $(options.paginationEl) : null;
       this.data = options.data || [];
       this.page = 1;
-      this.pageSize = options.pageSize || 10;
+      let preferredSize = 0;
+      try {
+        preferredSize = Number(localStorage.getItem('mira-page-size')) || 0;
+      } catch (e) {}
+      this.pageSize = [10, 25, 50].includes(preferredSize) ? preferredSize : options.pageSize || 10;
       this.sortKey = options.sortKey || null;
       this.sortDir = options.sortDir || 'desc';
       this.view = [];
@@ -412,7 +416,7 @@
                 <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-sunken"><div class="h-full rounded-full ${pct >= 80 ? 'bg-warning' : 'bg-primary'}" style="width:${pct}%"></div></div>
               </div>
               <div class="flex items-center gap-2">
-                <a href="index.html" class="btn btn-secondary btn-sm flex-1">Open</a>
+                <button type="button" class="btn btn-secondary btn-sm flex-1" data-project-open="${esc(p.id)}">Open</button>
                 ${
                   isActive
                     ? '<span class="btn btn-ghost btn-sm flex-1 cursor-default text-muted">Active project</span>'
@@ -427,6 +431,11 @@
     };
 
     grid.addEventListener('click', (e) => {
+      const openBtn = e.target.closest('[data-project-open]');
+      if (openBtn) {
+        Mira.setProject(openBtn.dataset.projectOpen, { redirect: routes().dashboard || base + 'app' });
+        return;
+      }
       const btn = e.target.closest('[data-project-switch]');
       if (!btn) return;
       Mira.setProject(btn.dataset.projectSwitch);
@@ -462,7 +471,15 @@
     $$('[data-project-create]').forEach((btn) =>
       btn.addEventListener('click', () => {
         const form = $('#project-form');
-        if (form) form.reset();
+        if (form) {
+          form.reset();
+          let preferredEnv = 'live';
+          try {
+            preferredEnv = localStorage.getItem('mira-default-environment') || 'live';
+          } catch (e) {}
+          const envRadio = form.querySelector(`input[name="env"][value="${preferredEnv}"]`);
+          if (envRadio) envRadio.checked = true;
+        }
         setError('project-name', false);
         openDialogFor('#project-dialog');
       })
@@ -683,11 +700,14 @@
     };
 
     const updateAudience = () => {
-      const count = Number(audienceSelect.selectedOptions[0].dataset.count || 0);
+      const option = audienceSelect.selectedOptions[0];
+      const count = Number(option.dataset.count || 0);
       $('#preview-recipients').textContent = Mira.fmt.num(count);
       $('#compose-audience-hint').textContent = `${Mira.fmt.num(count)} delivery unit${count === 1 ? '' : 's'} will be reserved atomically before queueing.`;
       const alert = $('#compose-quota-alert');
       alert.classList.toggle('hidden', count <= remaining);
+      const remainingEl = $('#compose-quota-remaining');
+      if (remainingEl) remainingEl.textContent = Mira.fmt.num(Math.max(0, remaining));
     };
 
     const openCompose = () => {
@@ -742,7 +762,8 @@
       }
 
       const audienceValue = audienceSelect.value;
-      const audienceLabel = audienceValue === 'all' ? 'All subscribers' : audienceValue === 'individual' ? 'Individual subscriber' : 'Segment: Trial ending';
+      const selectedAudience = audienceSelect.selectedOptions[0];
+      const audienceLabel = selectedAudience.dataset.label || (audienceValue === 'all' ? 'All subscribers' : audienceValue === 'individual' ? 'Individual subscriber' : selectedAudience.textContent.replace(/\s*\([^)]*\)\s*$/, '').trim());
       const submit = $('#compose-submit');
       setBusy(submit, true, 'Queueing…');
       api(routes().notifications, {
@@ -1547,12 +1568,66 @@
     }
 
     $$('[data-upgrade-open]').forEach((btn) => btn.addEventListener('click', () => openDialogFor('#upgrade-dialog')));
-    const trial = $('#start-trial');
-    if (trial) {
-      trial.addEventListener('click', () => {
-        const plan = document.querySelector('input[name="plan"]:checked');
-        Mira.closeDialog('upgrade-dialog');
-        Mira.toast({ title: 'Trial started', message: `${plan ? plan.value : 'Growth'} plan is active for 14 days.`, type: 'success' });
+
+    const checkoutForm = $('#checkout-form');
+    if (checkoutForm) {
+      const summary = $('#checkout-summary-text');
+      const idempotency = $('#checkout-idempotency');
+      const selectedPlan = () => checkoutForm.querySelector('input[name="plan_id"]:checked');
+      const selectedCycle = () => checkoutForm.querySelector('input[name="billing_cycle"]:checked');
+      const selectedGateway = () => checkoutForm.querySelector('input[name="gateway"]:checked');
+      const summaryField = (name) => checkoutForm.querySelector(`[data-summary-${name}]`);
+
+      const updateSummary = () => {
+        const plan = selectedPlan();
+        if (!summary || !plan) return;
+        const cycle = selectedCycle() ? selectedCycle().value : 'month';
+        const price = cycle === 'year' ? plan.dataset.planYearly : plan.dataset.planMonthly;
+        const cycleLabel = cycle === 'year' ? 'Yearly' : 'Monthly';
+        const gateway = selectedGateway();
+        const gatewayName = gateway ? gateway.dataset.gatewayName : 'Not selected';
+        const gatewayCurrency = gateway ? gateway.dataset.gatewayCurrency : plan.dataset.planCurrency;
+        const rate = gateway ? Number(gateway.dataset.gatewayRate || 1) : 1;
+        const converted = gateway && gatewayCurrency !== plan.dataset.planCurrency && rate > 0
+          ? ` Gateway charges in ${gatewayCurrency} at ${rate.toFixed(2)} per ${plan.dataset.planCurrency}.`
+          : '';
+
+        if (summaryField('plan')) summaryField('plan').textContent = plan.dataset.planName + ' plan';
+        if (summaryField('cycle')) summaryField('cycle').textContent = cycleLabel;
+        if (summaryField('limit')) summaryField('limit').textContent = plan.dataset.planDaily + ' units / day';
+        if (summaryField('gateway')) summaryField('gateway').textContent = gatewayName;
+        if (summaryField('total')) summaryField('total').textContent = price;
+
+        summary.textContent = `${plan.dataset.planName} plan billed ${cycleLabel.toLowerCase()} at ${price}.${converted || ` Charged in ${gatewayCurrency}.`} ${plan.dataset.planDaily} delivery units per day. Plans are one-time purchases and do not auto-renew.`;
+      };
+
+      checkoutForm.querySelectorAll('input[name="plan_id"], input[name="billing_cycle"], input[name="gateway"]').forEach((input) =>
+        input.addEventListener('change', updateSummary)
+      );
+      updateSummary();
+
+      checkoutForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const submit = checkoutForm.querySelector('button[type="submit"]');
+        if (submit && submit.disabled) return;
+        setBusy(submit, true, 'Starting checkout…');
+        try {
+          const body = Object.fromEntries(new FormData(checkoutForm).entries());
+          const result = await Mira.api(checkoutForm.action, { method: 'POST', body: body });
+          if (result && result.redirect_url) {
+            window.location.assign(result.redirect_url);
+            return;
+          }
+          window.location.reload();
+        } catch (error) {
+          setBusy(submit, false);
+          if (idempotency) {
+            idempotency.value = (window.crypto && window.crypto.randomUUID)
+              ? window.crypto.randomUUID()
+              : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+          }
+          Mira.toast({ title: 'Checkout could not start', message: error.message, type: 'error' });
+        }
       });
     }
 
@@ -1594,29 +1669,65 @@
     syncTheme(Mira.themeMode);
     window.addEventListener('mira:theme', (e) => syncTheme(e.detail));
 
+    const getStored = (key, fallback) => {
+      try {
+        const value = localStorage.getItem(key);
+        return value == null ? fallback : value;
+      } catch (e) {
+        return fallback;
+      }
+    };
+    const setStored = (key, value) => {
+      try {
+        localStorage.setItem(key, value);
+      } catch (e) {}
+    };
+
+    // Preferences and switches
     $$('.switch').forEach((btn) => {
+      const prefKey = btn.dataset.pref ? 'mira-pref:' + btn.dataset.pref : null;
+      if (prefKey) {
+        const stored = getStored(prefKey, null);
+        if (stored !== null) btn.setAttribute('aria-checked', String(stored === '1'));
+      }
+      if (btn.id === 'reduce-motion-toggle') {
+        const stored = getStored('mira-reduce-motion', null);
+        const on = stored === null ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : stored === '1';
+        btn.setAttribute('aria-checked', String(on));
+        document.documentElement.classList.toggle('reduce-motion', on);
+      }
+
       btn.addEventListener('click', () => {
         const on = btn.getAttribute('aria-checked') !== 'true';
         btn.setAttribute('aria-checked', String(on));
         if (btn.id === 'reduce-motion-toggle') {
           document.documentElement.classList.toggle('reduce-motion', on);
-          try {
-            localStorage.setItem('mira-reduce-motion', on ? '1' : '0');
-          } catch (e) {}
+          setStored('mira-reduce-motion', on ? '1' : '0');
           Mira.toast({ title: on ? 'Reduced motion on' : 'Reduced motion off', type: 'info' });
+          return;
+        }
+        if (prefKey) {
+          setStored(prefKey, on ? '1' : '0');
+          if (btn.dataset.pref === 'compact-tables') {
+            document.documentElement.classList.toggle('compact-tables', on);
+            Mira.toast({ title: on ? 'Compact tables on' : 'Compact tables off', type: 'info' });
+          } else if (btn.dataset.pref === 'wrap-code') {
+            document.documentElement.classList.toggle('wrap-code', on);
+            Mira.toast({ title: on ? 'Code wrapping on' : 'Code wrapping off', type: 'info' });
+          }
         }
       });
     });
 
-    const reduceToggle = $('#reduce-motion-toggle');
-    if (reduceToggle) {
-      let stored = null;
-      try {
-        stored = localStorage.getItem('mira-reduce-motion');
-      } catch (e) {}
-      const on = stored === '1' || (stored == null && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-      reduceToggle.setAttribute('aria-checked', String(on));
-      document.documentElement.classList.toggle('reduce-motion', on);
+    // Profile
+    const timezoneSelect = $('#profile-timezone');
+    if (timezoneSelect) {
+      timezoneSelect.value = getStored('mira-timezone', 'UTC');
+      if (!timezoneSelect.value) timezoneSelect.value = 'UTC';
+      timezoneSelect.addEventListener('change', () => {
+        setStored('mira-timezone', timezoneSelect.value);
+        Mira.toast({ title: 'Timezone preference saved', message: timezoneSelect.options[timezoneSelect.selectedIndex].text, type: 'info' });
+      });
     }
 
     const profileForm = $('#profile-form');
@@ -1630,6 +1741,7 @@
             method: 'PATCH',
             body: { name: $('#profile-name').value.trim(), email: $('#profile-email').value.trim() },
           });
+          if (timezoneSelect) setStored('mira-timezone', timezoneSelect.value);
           setBusy(btn, false);
           Mira.toast({ title: 'Profile updated', message: 'Your account details were saved.', type: 'success' });
           if (payload.user) window.setTimeout(() => window.location.reload(), 500);
@@ -1640,23 +1752,97 @@
       });
     }
 
+    // Avatar (local preview preference)
+    const avatarInput = $('#avatar-input');
+    const avatarButton = $('#change-avatar');
+    const avatarReset = $('#reset-avatar');
+    const syncAvatarReset = () => {
+      if (avatarReset) avatarReset.classList.toggle('hidden', !getStored('mira-avatar', ''));
+    };
+    syncAvatarReset();
+    if (avatarButton && avatarInput) {
+      avatarButton.addEventListener('click', () => avatarInput.click());
+      avatarInput.addEventListener('change', () => {
+        const file = avatarInput.files && avatarInput.files[0];
+        if (!file) return;
+        if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+          Mira.toast({ title: 'Unsupported image', message: 'Choose a PNG, JPG or WebP image.', type: 'error' });
+          return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+          Mira.toast({ title: 'Image too large', message: 'Choose an image smaller than 2 MB.', type: 'error' });
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          setStored('mira-avatar', String(reader.result || ''));
+          window.dispatchEvent(new Event('mira:avatar'));
+          syncAvatarReset();
+          Mira.toast({ title: 'Profile photo updated', message: 'Saved in this browser for the demo.', type: 'success' });
+        };
+        reader.readAsDataURL(file);
+        avatarInput.value = '';
+      });
+    }
+    if (avatarReset) {
+      avatarReset.addEventListener('click', () => {
+        try {
+          localStorage.removeItem('mira-avatar');
+        } catch (e) {}
+        window.dispatchEvent(new Event('mira:avatar'));
+        syncAvatarReset();
+        Mira.toast({ title: 'Profile photo removed', type: 'info' });
+      });
+    }
+
+    // Password with realtime confirmation feedback
     const passwordForm = $('#password-form');
     if (passwordForm) {
+      const currentInput = $('#current-password');
+      const nextInput = $('#new-password');
+      const confirmInput = $('#confirm-password');
+      const matchStatus = $('[data-settings-password-match]');
+      const matchText = $('[data-settings-password-text]');
+      const syncMatch = () => {
+        if (!matchStatus || !matchText) return;
+        const confirmWrap = confirmInput.closest('div');
+        if (!confirmInput.value) {
+          matchStatus.className = 'mt-1.5 flex items-center gap-1.5 text-[11.5px] font-medium text-muted';
+          matchText.textContent = 'Confirm your new password.';
+          if (confirmWrap) confirmWrap.classList.remove('field-error');
+          confirmInput.removeAttribute('aria-invalid');
+          return;
+        }
+        const matched = nextInput.value === confirmInput.value;
+        matchStatus.className = 'mt-1.5 flex items-center gap-1.5 text-[11.5px] font-medium ' + (matched ? 'text-success' : 'text-danger');
+        matchText.textContent = matched ? 'Passwords match.' : 'Passwords do not match.';
+        if (confirmWrap) confirmWrap.classList.toggle('field-error', !matched);
+        if (matched) confirmInput.removeAttribute('aria-invalid');
+        else confirmInput.setAttribute('aria-invalid', 'true');
+      };
+      nextInput.addEventListener('input', syncMatch);
+      confirmInput.addEventListener('input', syncMatch);
+      syncMatch();
+
       passwordForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const current = $('#current-password').value;
-        const next = $('#new-password').value;
-        const confirm = $('#confirm-password').value;
+        const current = currentInput.value;
+        const next = nextInput.value;
+        const confirm = confirmInput.value;
         if (!current) {
           Mira.toast({ title: 'Enter your current password', type: 'error' });
+          currentInput.focus();
           return;
         }
         if (next.length < 8) {
           Mira.toast({ title: 'Password too short', message: 'Use at least 8 characters.', type: 'error' });
+          nextInput.focus();
           return;
         }
         if (next !== confirm) {
+          syncMatch();
           Mira.toast({ title: 'Passwords do not match', type: 'error' });
+          confirmInput.focus();
           return;
         }
         const btn = passwordForm.querySelector('button[type="submit"]');
@@ -1668,6 +1854,7 @@
           });
           setBusy(btn, false);
           passwordForm.reset();
+          syncMatch();
           Mira.toast({ title: 'Password updated', message: 'Other sessions were revoked.', type: 'success' });
         } catch (error) {
           setBusy(btn, false);
@@ -1676,9 +1863,10 @@
       });
     }
 
+    // Sessions
     $$('[data-revoke-session]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const row = btn.closest('.flex.items-center.justify-between');
+        const row = btn.closest('[data-session-row]');
         Mira.confirm({
           title: 'Revoke this session?',
           message: 'The device will need to sign in again.',
@@ -1690,8 +1878,33 @@
         });
       });
     });
+    const revokeOthers = $('#revoke-other-sessions');
+    if (revokeOthers) {
+      revokeOthers.addEventListener('click', () => {
+        Mira.confirm({
+          title: 'Sign out other sessions?',
+          message: 'All other browsers and devices will need to sign in again.',
+          confirmLabel: 'Sign out others',
+          onConfirm: () => {
+            $$('[data-session-row]').forEach((row) => {
+              if (!row.querySelector('.badge-success')) row.remove();
+            });
+            Mira.toast({ title: 'Other sessions signed out', type: 'success' });
+          },
+        });
+      });
+    }
 
+    // Two-factor authentication
     const enable2fa = $('#enable-2fa');
+    const sync2fa = () => {
+      if (!enable2fa) return;
+      const enabled = getStored('mira-2fa-enabled', '') === '1';
+      enable2fa.dataset.enabled = String(enabled);
+      enable2fa.textContent = enabled ? 'Disable 2FA' : 'Enable 2FA';
+      enable2fa.classList.toggle('!text-danger', enabled);
+    };
+    sync2fa();
     if (enable2fa) {
       enable2fa.addEventListener('click', () => {
         if (enable2fa.dataset.enabled === 'true') {
@@ -1700,8 +1913,8 @@
             message: 'Your account will be protected by your password only.',
             confirmLabel: 'Disable 2FA',
             onConfirm: () => {
-              enable2fa.dataset.enabled = 'false';
-              enable2fa.textContent = 'Enable 2FA';
+              setStored('mira-2fa-enabled', '0');
+              sync2fa();
               Mira.toast({ title: '2FA disabled', type: 'warning' });
             },
           });
@@ -1721,13 +1934,66 @@
         if (!ok) return;
         Mira.closeDialog('twofactor-dialog');
         twofactorForm.reset();
-        if (enable2fa) {
-          enable2fa.dataset.enabled = 'true';
-          enable2fa.textContent = 'Disable 2FA';
-        }
+        setStored('mira-2fa-enabled', '1');
+        sync2fa();
         Mira.toast({ title: 'Two-factor authentication enabled', message: 'Save your recovery codes in a safe place.', type: 'success' });
       });
     }
+
+    // Workspace defaults
+    const defaultProject = $('#default-project-select');
+    if (defaultProject) {
+      defaultProject.addEventListener('change', () => {
+        const target = routes().settingsPage || window.location.href;
+        Mira.setProject(defaultProject.value, { redirect: target });
+      });
+    }
+    const defaultEnv = $('#default-environment');
+    if (defaultEnv) {
+      defaultEnv.value = getStored('mira-default-environment', 'live');
+      if (!defaultEnv.value) defaultEnv.value = 'live';
+      defaultEnv.addEventListener('change', () => {
+        setStored('mira-default-environment', defaultEnv.value);
+        Mira.toast({ title: 'Default environment saved', message: defaultEnv.options[defaultEnv.selectedIndex].text, type: 'info' });
+      });
+    }
+    const pageSizeSelect = $('#page-size-select');
+    if (pageSizeSelect) {
+      pageSizeSelect.value = getStored('mira-page-size', '10');
+      if (!['10', '25', '50'].includes(pageSizeSelect.value)) pageSizeSelect.value = '10';
+      pageSizeSelect.addEventListener('change', () => {
+        setStored('mira-page-size', pageSizeSelect.value);
+        Mira.toast({ title: 'Rows per page updated', message: pageSizeSelect.value + ' rows will show in list tables.', type: 'info' });
+      });
+    }
+    const timeFormat = $('#default-time-format');
+    if (timeFormat) {
+      timeFormat.value = getStored('mira-time-format', '24');
+      if (!['12', '24'].includes(timeFormat.value)) timeFormat.value = '24';
+      timeFormat.addEventListener('change', () => {
+        setStored('mira-time-format', timeFormat.value);
+        Mira.toast({ title: 'Time format saved', message: timeFormat.options[timeFormat.selectedIndex].text, type: 'info' });
+      });
+    }
+
+    // Export account snapshot
+    const exportData = () => {
+      const snapshot = {
+        exported_at: new Date().toISOString(),
+        account: D.user,
+        active_project: D.activeProject,
+        projects: D.projects,
+        kpis: D.kpis,
+        usage: D.usage,
+        subscribers: D.subscribers,
+        notifications: D.notifications,
+      };
+      download('mira-account-data.json', JSON.stringify(snapshot, null, 2));
+      Mira.toast({ title: 'Account export ready', message: 'Your JSON snapshot was downloaded.', type: 'success' });
+    };
+    [$('#export-account-data'), $('#export-account-data-secondary')].forEach((btn) => {
+      if (btn) btn.addEventListener('click', exportData);
+    });
 
     const deleteAccount = $('#delete-account');
     if (deleteAccount) {
@@ -1742,9 +2008,6 @@
         });
       });
     }
-
-    const avatar = $('#change-avatar');
-    if (avatar) avatar.addEventListener('click', () => Mira.toast({ title: 'Avatar upload', message: 'Handled by the profile API in the Laravel build.', type: 'info' }));
   }
 
   /* ---------------- Boot ---------------- */

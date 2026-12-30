@@ -10,6 +10,7 @@
       'social' => 'Public profile URLs used in structured data and the site footer.',
       'email' => 'Sender identity for transactional email. The transport itself is configured with MAIL_* in .env.',
       'oauth' => 'Google and GitHub sign-in credentials. Buttons are always visible; unconfigured providers return a friendly notice instead of a broken redirect.',
+      'billing' => 'Billing defaults. Plans, gateway currencies, exchange rates and encrypted provider credentials live under Billing.',
       'cron' => 'Token used by the shared-hosting web cron endpoint. Rotate it if it leaks.',
       'backup' => 'Retention for database snapshots stored in storage/app/backups.',
       'maintenance' => 'Retention windows applied by the daily maintenance task.',
@@ -74,6 +75,7 @@
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#overview">How the admin works</a>
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#settings">Settings reference</a>
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#oauth">Google &amp; GitHub login</a>
+          <a class="sidebar-link !py-1.5 !text-[12px]" href="#billing">Payments &amp; billing</a>
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#backups">Backups &amp; database reset</a>
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#cron">Cron &amp; maintenance</a>
           <a class="sidebar-link !py-1.5 !text-[12px]" href="#updates">Pushing an update</a>
@@ -99,7 +101,7 @@
             </div>
             <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
               <p class="font-medium text-ink">Platform</p>
-              <p class="mt-1 text-[12px]">Projects, email templates, backups, cron and every runtime setting.</p>
+              <p class="mt-1 text-[12px]">Projects, plans, payment gateways, payments, email templates, backups, cron and every runtime setting.</p>
             </div>
             <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
               <p class="font-medium text-ink">Security</p>
@@ -236,6 +238,51 @@
         </div>
       </section>
 
+      <section id="billing" class="card scroll-mt-24">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Payments &amp; billing</h2>
+            <p class="card-sub">Plans, seven hosted-checkout gateways, verified webhooks, invoices, refunds and reconciliation.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <a href="{{ route('admin.billing.plans.index') }}" class="btn btn-secondary btn-sm"><i data-lucide="layers" class="size-3.5"></i>Plans</a>
+            <a href="{{ route('admin.billing.gateways.index') }}" class="btn btn-secondary btn-sm"><i data-lucide="credit-card" class="size-3.5"></i>Gateways</a>
+            <a href="{{ route('admin.billing.payments.index') }}" class="btn btn-secondary btn-sm"><i data-lucide="receipt" class="size-3.5"></i>Payments</a>
+          </div>
+        </div>
+        <div class="card-body space-y-4 text-[13px] leading-relaxed text-sub">
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
+              <p class="font-medium text-ink">Plans</p>
+              <p class="mt-1 text-[12px]">Each plan has its own currency, monthly price, optional yearly price, daily delivery limit and feature list. Prices are stored in integer minor units. Three plans ship enabled: Free, Growth and Scale. The default fallback plan must stay free and active; it is applied when a subscription lapses or is fully refunded. Disable a plan with history instead of deleting it.</p>
+            </div>
+            <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
+              <p class="font-medium text-ink">Gateways</p>
+              <p class="mt-1 text-[12px]">Stripe, PayPal, Razorpay, Paystack, SSLCommerz, bKash and Nagad. All ship disabled in sandbox mode with no credentials. Each gateway has a supported charge currency, an exchange rate used to convert the plan price (use <code class="inline-code">1</code> when currencies match), sandbox/live mode and write-only secret fields. Credentials are encrypted with <code class="inline-code">APP_KEY</code>; changing <code class="inline-code">APP_KEY</code> requires re-entering them.</p>
+            </div>
+            <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
+              <p class="font-medium text-ink">Checkout &amp; entitlements</p>
+              <p class="mt-1 text-[12px]">Customers upgrade from <code class="inline-code">/app/usage</code> by choosing a project, plan, cycle and enabled gateway. Mira creates a pending payment with an idempotency key, redirects to the hosted checkout, verifies the return server-to-server, activates the project plan, creates an invoice (<code class="inline-code">INV-YYYY-000123</code>) and sends the receipt/invoice emails on the first verified paid state. Renewals extend the current expiry; paid payments are never downgraded by late failure events.</p>
+            </div>
+            <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
+              <p class="font-medium text-ink">Refunds</p>
+              <p class="mt-1 text-[12px]">Issue a partial or full refund from the payment detail page. Pending refunds reserve the refundable balance; provider webhooks settle asynchronous refunds. A full refund cancels the subscription, downgrades the project to the default plan and emails the customer. External refunds reported by webhooks are recorded automatically.</p>
+            </div>
+          </div>
+
+          <div class="rounded-lg border border-line bg-sunken/40 px-3.5 py-3 text-[12px]">
+            <p class="font-medium text-ink">Webhook and return URLs</p>
+            <p class="mt-1">Mira builds both URLs from <code class="inline-code">APP_URL</code> on the public host (include any subfolder). Return URLs (<code class="inline-code">/payments/return/{code}</code>) are sent to the gateway automatically. Register the webhook URL shown in each gateway editor with the provider for the events it needs:</p>
+            <code class="inline-code mt-2 block break-all">{{ $publicUrl }}/payments/webhook/{code}</code>
+            <p class="mt-2">Stripe, PayPal, Razorpay, Paystack and SSLCommerz use signed or server-validated webhooks. Invalid signatures return <code class="inline-code">400</code>, unknown or disabled gateways return <code class="inline-code">404</code>, and duplicate deliveries are acknowledged as duplicates. bKash and Nagad have no webhooks: Mira verifies returns by querying the provider and reconciles pending payments with the <code class="inline-code">billing</code> task.</p>
+          </div>
+
+          <div class="rounded-lg border border-info/30 bg-info-soft px-3.5 py-3 text-[12px] leading-relaxed">
+            <p class="flex items-start gap-2"><i data-lucide="info" class="mt-0.5 size-3.5 shrink-0 text-info"></i><span><span class="font-semibold text-ink">Before going live:</span> run a full sandbox payment, invoice check, webhook delivery and full refund for each gateway. Then set <code class="inline-code">APP_URL</code> to the public HTTPS origin, enter live credentials, register the live webhook if the provider separates environments, switch the gateway to Live and enable it. Keep the <code class="inline-code">billing</code> task running every 15 minutes.</span></p>
+          </div>
+        </div>
+      </section>
+
       <section id="backups" class="card scroll-mt-24">
         <div class="card-header">
           <div>
@@ -247,16 +294,16 @@
           <div class="grid gap-3 sm:grid-cols-2">
             <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
               <p class="font-medium text-ink">Configuration JSON</p>
-              <p class="mt-1 text-[12px]">Settings, pages, menus, redirects and email templates. Download it, then import it on another install. Import merges by key and never deletes.</p>
+              <p class="mt-1 text-[12px]">Settings, pages, menus, redirects and email templates. Download it, then import it on another install. Import merges by key and never deletes. Billing records (plans, gateways, payments, subscriptions, refunds, invoices) are not included.</p>
             </div>
             <div class="rounded-lg border border-line bg-sunken/40 p-3.5">
               <p class="font-medium text-ink">Database snapshot</p>
-              <p class="mt-1 text-[12px]">SQLite downloads the live file. MySQL/MariaDB downloads a portable SQL dump. Stored snapshots are pruned by the backup task.</p>
+              <p class="mt-1 text-[12px]">SQLite downloads the live file. MySQL/MariaDB downloads a portable SQL dump. Stored snapshots are pruned by the backup task. The database includes payments and gateway credentials encrypted with <code class="inline-code">APP_KEY</code>; keep a copy of <code class="inline-code">APP_KEY</code> with the backup.</p>
             </div>
           </div>
 
           <div class="rounded-lg border border-danger/30 bg-danger-soft px-3.5 py-3 text-[12px]">
-            <p class="flex items-start gap-2"><i data-lucide="triangle-alert" class="mt-0.5 size-4 shrink-0 text-danger"></i><span><span class="font-semibold text-ink">Reset database.</span> Clears every table except <code class="inline-code">migrations</code>, <code class="inline-code">admins</code> and <code class="inline-code">sessions</code>, then reseeds the default pages, settings, menus and email templates. Customer accounts, projects, subscribers, notifications, deliveries, keys, webhooks, audit history and OAuth credentials are permanently removed. Administrator accounts and the current session survive.</span></p>
+            <p class="flex items-start gap-2"><i data-lucide="triangle-alert" class="mt-0.5 size-4 shrink-0 text-danger"></i><span><span class="font-semibold text-ink">Reset database.</span> Clears every table except <code class="inline-code">migrations</code>, <code class="inline-code">admins</code> and <code class="inline-code">sessions</code>, then reseeds the default pages, settings, menus, email templates, three plans and seven disabled sandbox gateways. Customer accounts, projects, subscribers, notifications, deliveries, keys, webhooks, payments, subscriptions, refunds, invoices, gateway credentials, audit history and OAuth credentials are permanently removed. Administrator accounts and the current session survive.</span></p>
             <p class="mt-2 text-[11.5px]">Use it when handing over a demo, recovering from stale seed data, or starting a fresh production install. Always download a backup first.</p>
           </div>
 
@@ -283,8 +330,8 @@
           <div class="grid gap-4 lg:grid-cols-2">
             <div>
               <p class="font-medium text-ink">VPS / terminal</p>
-              <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>* * * * * cd /path/to/mira && php artisan schedule:run &gt;&gt; /dev/null 2&gt;&amp;1</code></pre>
-              <p class="mt-2 text-[11.5px]">The scheduler registers maintenance, backup and cache rebuild tasks defined in <code class="inline-code">routes/console.php</code>.</p>
+              <pre class="mt-2 overflow-x-auto rounded-lg border border-line bg-surface/70 px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-ink shadow-card backdrop-blur"><code>* * * * * cd /path/to/mira && php artisan schedule:run &gt;&gt; /dev/null 2&gt;&amp;1</code></pre>
+              <p class="mt-2 text-[11.5px]">The scheduler registers the maintenance, backup, billing (every 15 minutes) and cache rebuild tasks defined in <code class="inline-code">routes/console.php</code>. The billing task expires stale checkouts, reconciles recent pending payments with the gateway and downgrades lapsed subscriptions.</p>
             </div>
             <div>
               <p class="font-medium text-ink">Shared hosting</p>
@@ -292,6 +339,7 @@
               <p class="mt-2 break-all rounded-md bg-sunken/60 px-2 py-1.5 font-mono text-[10.5px] text-ink">{{ $publicUrl }}/cron/&lt;token&gt;?task=all</p>
             </div>
           </div>
+          <p class="text-[12px]">If you sell plans, also call <code class="inline-code">{{ $publicUrl }}/cron/&lt;token&gt;?task=billing</code> every 15 minutes when the host allows sub-hour jobs, or at least daily. You can also run <code class="inline-code">php artisan mira:run-task billing</code>, or press <strong>Reconcile</strong> on a pending payment.</p>
           <p class="text-[12px]">Every run is recorded with its task, result, duration and trigger source under Cron &amp; tasks. A failed run never blocks later runs.</p>
         </div>
       </section>
@@ -311,12 +359,12 @@
 
           <div>
             <p class="font-semibold text-ink">1. Put the site in maintenance mode</p>
-            <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>php artisan down --retry=60</code></pre>
+            <pre class="mt-2 overflow-x-auto rounded-lg border border-line bg-surface/70 px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-ink shadow-card backdrop-blur"><code>php artisan down --retry=60</code></pre>
           </div>
 
           <div>
             <p class="font-semibold text-ink">2. Pull the release</p>
-            <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>git fetch --all
+            <pre class="mt-2 overflow-x-auto rounded-lg border border-line bg-surface/70 px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-ink shadow-card backdrop-blur"><code>git fetch --all
 git checkout main
 git pull --ff-only</code></pre>
             <p class="mt-2 text-[12px]">For an FTP-only host, upload the changed files but keep the production <code class="inline-code">.env</code>, <code class="inline-code">storage/</code> and database files untouched.</p>
@@ -324,25 +372,25 @@ git pull --ff-only</code></pre>
 
           <div>
             <p class="font-semibold text-ink">3. Install PHP dependencies</p>
-            <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>composer install --no-dev --optimize-autoloader</code></pre>
+            <pre class="mt-2 overflow-x-auto rounded-lg border border-line bg-surface/70 px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-ink shadow-card backdrop-blur"><code>composer install --no-dev --optimize-autoloader</code></pre>
           </div>
 
           <div>
             <p class="font-semibold text-ink">4. Run migrations</p>
-            <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>php artisan migrate --force</code></pre>
+            <pre class="mt-2 overflow-x-auto rounded-lg border border-line bg-surface/70 px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-ink shadow-card backdrop-blur"><code>php artisan migrate --force</code></pre>
             <p class="mt-2 text-[12px]">Never run <code class="inline-code">migrate:fresh</code> on a live install: it drops every table. If a release changes seeded content, run the installer seeder only when you intend to merge defaults: <code class="inline-code">php artisan db:seed --class=InstallSeeder --force</code>.</p>
           </div>
 
           <div>
             <p class="font-semibold text-ink">5. Build front-end assets</p>
-            <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>npm ci
+            <pre class="mt-2 overflow-x-auto rounded-lg border border-line bg-surface/70 px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-ink shadow-card backdrop-blur"><code>npm ci
 npm run build</code></pre>
             <p class="mt-2 text-[12px]">If the server has no Node.js, build locally and upload the generated <code class="inline-code">public/assets/css/app.css</code> and <code class="inline-code">public/assets/js/</code>.</p>
           </div>
 
           <div>
             <p class="font-semibold text-ink">6. Refresh caches and restart workers</p>
-            <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>php artisan optimize:clear
+            <pre class="mt-2 overflow-x-auto rounded-lg border border-line bg-surface/70 px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-ink shadow-card backdrop-blur"><code>php artisan optimize:clear
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
@@ -352,12 +400,12 @@ php artisan queue:restart</code></pre>
 
           <div>
             <p class="font-semibold text-ink">7. Verify and go live</p>
-            <pre class="mt-2 overflow-x-auto rounded-lg bg-[#0b1220] px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-[#dbe7f5]"><code>php artisan up</code></pre>
+            <pre class="mt-2 overflow-x-auto rounded-lg border border-line bg-surface/70 px-3.5 py-3 font-mono text-[11px] leading-[1.8] text-ink shadow-card backdrop-blur"><code>php artisan up</code></pre>
             <ul class="mt-2 list-disc space-y-1 pl-5 text-[12px]">
               <li>Open <code class="inline-code">{{ $publicUrl }}/</code>, <code class="inline-code">{{ $publicUrl }}/docs</code>, <code class="inline-code">{{ $publicUrl }}/sitemap.xml</code> and <code class="inline-code">{{ $publicUrl }}/robots.txt</code>.</li>
               <li>Sign in on <code class="inline-code">{{ $adminHost }}</code> and check Backups, Cron &amp; tasks and the audit log.</li>
               <li>Send a test email from Email templates and a test webhook from the dashboard.</li>
-              <li>Confirm OAuth still works if Google or GitHub sign-in is enabled.</li>
+              <li>Confirm OAuth still works if Google or GitHub sign-in is enabled, and check that the <code class="inline-code">billing</code> task runs if you sell plans.</li>
             </ul>
           </div>
 
@@ -396,6 +444,14 @@ php artisan queue:restart</code></pre>
             <details class="group py-3">
               <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-medium text-ink [&::-webkit-details-marker]:hidden">A deployment breaks with a 500 error<i data-lucide="plus" class="size-4 shrink-0 text-muted transition-transform group-open:rotate-45"></i></summary>
               <p class="mt-2 pr-6 text-[12px] leading-relaxed text-sub">Read <code class="inline-code">storage/logs/laravel.log</code>. The most common causes are stale config cache, a missing <code class="inline-code">vendor/</code> directory, incorrect file permissions on <code class="inline-code">storage/</code> and <code class="inline-code">bootstrap/cache/</code>, or an unapplied migration.</p>
+            </details>
+            <details class="group py-3">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-medium text-ink [&::-webkit-details-marker]:hidden">A gateway cannot be enabled or checkout says it is unavailable<i data-lucide="plus" class="size-4 shrink-0 text-muted transition-transform group-open:rotate-45"></i></summary>
+              <p class="mt-2 pr-6 text-[12px] leading-relaxed text-sub">Complete every required credential field and save; blank secret fields keep the stored value. A gateway must be enabled and configured, and the plan must be paid and active. Nagad also requires valid PEM RSA keys.</p>
+            </details>
+            <details class="group py-3">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-medium text-ink [&::-webkit-details-marker]:hidden">A payment webhook returns 400/404 or a payment stays pending<i data-lucide="plus" class="size-4 shrink-0 text-muted transition-transform group-open:rotate-45"></i></summary>
+              <p class="mt-2 pr-6 text-[12px] leading-relaxed text-sub">Check the signing secret/webhook ID and the exact public-host URL <code class="inline-code">{{ $publicUrl }}/payments/webhook/{code}</code>. A 404 means an unknown or disabled gateway. If the customer abandoned checkout or the return was interrupted, press Reconcile on the payment or run <code class="inline-code">php artisan mira:run-task billing</code>; check <code class="inline-code">payment_events</code> for ignored or rejected events. If credentials stopped working after a move, <code class="inline-code">APP_KEY</code> changed: restore it or re-enter the gateway credentials.</p>
             </details>
           </div>
         </div>

@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 
 class RunTask extends Command
 {
-    protected $signature = 'mira:run-task {task=all : maintenance, backup, cache or all}';
+    protected $signature = 'mira:run-task {task=all : maintenance, backup, billing, cache or all}';
 
     protected $description = 'Run Mira maintenance tasks (used by the scheduler and web cron)';
 

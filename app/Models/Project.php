@@ -10,7 +10,8 @@ class Project extends Model
     use ResolvesPrefixedRouteKey;
 
     protected $fillable = [
-        'user_id', 'name', 'slug', 'environment', 'plan', 'timezone', 'daily_limit', 'website_url', 'is_active',
+        'user_id', 'name', 'slug', 'environment', 'plan', 'plan_id', 'plan_expires_at',
+        'subscription_status', 'timezone', 'daily_limit', 'website_url', 'is_active',
     ];
 
     protected function casts(): array
@@ -18,7 +19,18 @@ class Project extends Model
         return [
             'daily_limit' => 'integer',
             'is_active' => 'boolean',
+            'plan_expires_at' => 'datetime',
         ];
+    }
+
+    public function planModel()
+    {
+        return $this->belongsTo(Plan::class, 'plan_id');
+    }
+
+    public function subscriptions()
+    {
+        return $this->hasMany(Subscription::class);
     }
 
     public function user()

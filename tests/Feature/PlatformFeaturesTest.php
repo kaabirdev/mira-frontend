@@ -3,11 +3,18 @@
 namespace Tests\Feature;
 
 use App\Models\Admin;
+use App\Models\Delivery;
 use App\Models\EmailTemplate;
+use App\Models\Notification;
+use App\Models\PaymentGateway;
+use App\Models\Project;
 use App\Models\Setting;
+use App\Models\Subscriber;
+use App\Models\User;
 use App\Support\BackupService;
 use App\Support\MailTemplates;
 use App\Support\Settings;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -225,6 +232,44 @@ class PlatformFeaturesTest extends TestCase
             ->assertDontSee('Admin!Mira2026');
     }
 
+    public function test_visitor_can_register_and_land_in_the_dashboard(): void
+    {
+        $this->get('http://mira.localhost/register')
+            ->assertOk()
+            ->assertSee('data-password-match', false)
+            ->assertSee('name="password_confirmation"', false);
+
+        $response = $this->post('http://mira.localhost/register', [
+            'name' => 'New Customer',
+            'email' => 'new.customer@example.test',
+            'password' => 'Sup3rSecurePass!',
+            'password_confirmation' => 'Sup3rSecurePass!',
+            'terms' => '1',
+        ]);
+
+        $response->assertRedirect(route('dashboard'));
+        $this->assertAuthenticated();
+
+        $user = User::query()->where('email', 'new.customer@example.test')->firstOrFail();
+        $this->assertTrue(Project::query()->where('user_id', $user->id)->exists());
+    }
+
+    public function test_registration_rejects_a_mismatched_password_confirmation(): void
+    {
+        $response = $this->from('http://mira.localhost/register')->post('http://mira.localhost/register', [
+            'name' => 'New Customer',
+            'email' => 'mismatch@example.test',
+            'password' => 'Sup3rSecurePass!',
+            'password_confirmation' => 'DifferentPass!',
+            'terms' => '1',
+        ]);
+
+        $response->assertRedirect('http://mira.localhost/register');
+        $response->assertSessionHasErrors(['password' => 'Passwords do not match.']);
+        $this->assertGuest();
+        $this->assertDatabaseMissing('users', ['email' => 'mismatch@example.test']);
+    }
+
     public function test_admin_guide_lists_settings_and_update_instructions(): void
     {
         $admin = Admin::query()->firstOrFail();
@@ -314,5 +359,143 @@ class PlatformFeaturesTest extends TestCase
         $this->get('http://admin.mira.localhost/settings?group=oauth')
             ->assertOk()
             ->assertSee('Google client ID');
+    }
+
+    public function test_pricing_page_navigation_fragments_go_to_the_home_page(): void
+    {
+        $this->get('http://mira.localhost/pricing')
+            ->assertOk()
+            ->assertSee('href="/#product"', false)
+            ->assertSee('href="/#delivery"', false)
+            ->assertSee('href="/#developers"', false)
+            ->assertDontSee('/pricing/#product', false);
+    }
+
+    public function test_public_docs_include_the_command_search_modal(): void
+    {
+        $this->get('http://mira.localhost/docs')
+            ->assertOk()
+            ->assertSee('data-docs-search-open', false)
+            ->assertSee('id="docs-search"', false)
+            ->assertSee('docs-search-input', false)
+            ->assertSee('id="docs-search-results"', false);
+    }
+
+    public function test_customer_settings_page_is_side_by_side_and_includes_extended_features(): void
+    {
+        $user = User::query()->where('email', 'kabir@acme.dev')->firstOrFail();
+
+        $this->actingAs($user)
+            ->get('http://mira.localhost/app/settings')
+            ->assertOk()
+            ->assertSee('data-settings-grid', false)
+            ->assertSee('Workspace defaults')
+            ->assertSee('id="twofactor-dialog"', false)
+            ->assertSee('id="default-project-select"', false)
+            ->assertSee('id="avatar-input"', false)
+            ->assertSee('Export account data')
+            ->assertSee('Plan &amp; usage', false)
+            ->assertDontSee('lg:grid-cols-[190px_1fr]', false);
+    }
+
+    public function test_usage_modal_lists_all_supported_gateways_with_setup_state(): void
+    {
+        $user = User::query()->where('email', 'kabir@acme.dev')->firstOrFail();
+
+        $this->actingAs($user)
+            ->get('http://mira.localhost/app/usage')
+            ->assertOk()
+            ->assertSee('Upgrade your plan')
+            ->assertSee('No gateway is enabled yet.')
+            ->assertSee('Supported gateways not ready yet')
+            ->assertSee('Stripe')
+            ->assertSee('PayPal')
+            ->assertSee('Razorpay')
+            ->assertSee('Paystack')
+            ->assertSee('SSLCommerz')
+            ->assertSee('bKash')
+            ->assertSee('Nagad');
+    }
+
+    public function test_demo_seeder_populates_a_rich_demo_workspace(): void
+    {
+        $this->seed(DemoSeeder::class);
+
+        $user = User::query()->where('email', 'demo@mira.local')->firstOrFail();
+        $projects = Project::query()->where('user_id', $user->id)->get();
+
+        $this->assertGreaterThanOrEqual(3, $projects->count());
+        $this->assertGreaterThan(250, Subscriber::query()->whereIn('project_id', $projects->pluck('id'))->count());
+        $this->assertGreaterThanOrEqual(12, Notification::query()->whereIn('project_id', $projects->pluck('id'))->count());
+        $this->assertGreaterThanOrEqual(120, Delivery::query()->whereHas('notification', fn ($q) => $q->whereIn('project_id', $projects->pluck('id')))->count());
+
+        $stripe = PaymentGateway::query()->where('code', 'stripe')->firstOrFail();
+        $this->assertFalse($stripe->is_enabled);
+        $this->assertFalse($stripe->isConfigured());
+        $this->assertArrayNotHasKey('demo_checkout', $stripe->settings ?? []);
+        $this->assertDatabaseHas('payments', ['user_id' => $user->id, 'status' => 'refunded']);
+    }
+
+    public function test_demo_seeder_enables_real_stripe_sandbox_only_when_test_keys_are_configured(): void
+    {
+        config([
+            'services.stripe.test_secret_key' => 'sk_test_51MiraDemoSecret',
+            'services.stripe.test_publishable_key' => 'pk_test_51MiraDemoPublishable',
+            'services.stripe.test_webhook_secret' => 'whsec_mira_demo_webhook',
+        ]);
+
+        $this->seed(DemoSeeder::class);
+
+        $stripe = PaymentGateway::query()->where('code', 'stripe')->firstOrFail();
+        $this->assertTrue($stripe->is_enabled);
+        $this->assertTrue($stripe->isConfigured());
+        $this->assertSame('sandbox', $stripe->mode);
+        $this->assertSame('sk_test_51MiraDemoSecret', $stripe->credentials['secret_key']);
+        $this->assertSame('pk_test_51MiraDemoPublishable', $stripe->credentials['publishable_key']);
+        $this->assertArrayNotHasKey('demo_checkout', $stripe->settings ?? []);
+    }
+
+    public function test_demo_seeder_removes_legacy_fake_gateway_credentials_without_test_keys(): void
+    {
+        $legacy = [
+            'stripe' => [
+                'credentials' => [
+                    'secret_key' => 'sk_test_mira_demo_checkout',
+                    'publishable_key' => 'pk_test_mira_demo_checkout',
+                    'webhook_secret' => 'whsec_mira_demo_checkout',
+                ],
+                'settings' => ['demo_checkout' => true],
+            ],
+            'paypal' => [
+                'credentials' => [
+                    'client_id' => 'mira-demo-paypal-client',
+                    'client_secret' => 'mira-demo-paypal-secret',
+                    'webhook_id' => 'WH-MIRA-DEMO',
+                ],
+                'settings' => ['demo_checkout' => true],
+            ],
+            'razorpay' => [
+                'credentials' => [
+                    'key_id' => 'rzp_test_mira_demo',
+                    'key_secret' => 'mira-demo-razorpay-secret',
+                    'webhook_secret' => 'mira-demo-razorpay-webhook',
+                ],
+                'settings' => ['demo_checkout' => true],
+            ],
+        ];
+
+        foreach ($legacy as $code => $attributes) {
+            $gateway = PaymentGateway::query()->where('code', $code)->firstOrFail();
+            $gateway->forceFill(array_merge($attributes, ['is_enabled' => true]))->save();
+        }
+
+        $this->seed(DemoSeeder::class);
+
+        foreach (array_keys($legacy) as $code) {
+            $gateway = PaymentGateway::query()->where('code', $code)->firstOrFail();
+            $this->assertFalse($gateway->is_enabled, $code.' should be disabled');
+            $this->assertSame([], $gateway->credentials ?? [], $code.' should have no fake credentials');
+            $this->assertArrayNotHasKey('demo_checkout', $gateway->settings ?? [], $code.' should have no demo checkout flag');
+        }
     }
 }

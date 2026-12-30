@@ -1,5 +1,19 @@
 @extends('layouts.dashboard', ['pageTitle' => 'Analytics'])
 
+@php
+  $kpis = $data['kpis'];
+  $usage = $data['usage'];
+  $series = collect($data['deliveriesSeries']);
+  $accepted14 = (int) $series->sum('accepted');
+  $failed14 = (int) $series->sum('failed');
+  $total14 = $accepted14 + $failed14;
+  $rate14 = $total14 > 0 ? round(($accepted14 / $total14) * 100, 2) : 100.0;
+  $newSubscribers14 = (int) collect($data['growthSeries'])->sum('newSubscribers');
+  $subscriberChange = (float) ($kpis['subscribersChange'] ?? 0);
+  $platformRows = collect($data['platformSeries']);
+  $platformTotal = max(1, (int) $platformRows->sum('value'));
+  $dailyLimit = max(1, (int) $usage['today']['limit']);
+@endphp
 @section('content')
   <main id="main" class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
     <div class="mx-auto w-full max-w-page space-y-5">
@@ -21,23 +35,23 @@
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div class="stat-card">
           <p class="stat-label"><i data-lucide="check-check" class="size-3.5"></i>Acceptance rate</p>
-          <p class="stat-value">98.64%</p>
-          <p class="stat-meta"><span class="font-medium text-success">+0.6pt</span> vs previous period</p>
+          <p class="stat-value">{{ number_format($rate14, 2) }}%</p>
+          <p class="stat-meta">{{ number_format($accepted14) }} accepted &middot; {{ number_format($failed14) }} failed</p>
         </div>
         <div class="stat-card">
           <p class="stat-label"><i data-lucide="send" class="size-3.5"></i>Notifications</p>
-          <p class="stat-value">128</p>
-          <p class="stat-meta">30-day total &middot; 4 today</p>
+          <p class="stat-value">{{ number_format((int) $kpis['notifications']) }}</p>
+          <p class="stat-meta">{{ number_format((int) $usage['month']['notifications']) }} in usage history this month</p>
         </div>
         <div class="stat-card">
           <p class="stat-label"><i data-lucide="user-plus" class="size-3.5"></i>New subscribers</p>
-          <p class="stat-value">1,284</p>
-          <p class="stat-meta"><span class="font-medium text-success">+3.2%</span> in the last 14 days</p>
+          <p class="stat-value">{{ number_format($newSubscribers14) }}</p>
+          <p class="stat-meta"><span class="font-medium {{ $subscriberChange >= 0 ? 'text-success' : 'text-danger' }}">{{ $subscriberChange >= 0 ? '+' : '' }}{{ number_format($subscriberChange, 1) }}%</span> in the last 14 days</p>
         </div>
         <div class="stat-card">
           <p class="stat-label"><i data-lucide="gauge" class="size-3.5"></i>Avg daily units</p>
-          <p class="stat-value">670</p>
-          <p class="stat-meta">of 1,000 daily allowance</p>
+          <p class="stat-value">{{ number_format((int) $usage['month']['avgDaily']) }}</p>
+          <p class="stat-meta">of {{ number_format($dailyLimit) }} daily allowance</p>
         </div>
       </div>
 
@@ -74,9 +88,9 @@
           <div class="card-body pt-4">
             <div class="h-[210px]"><canvas id="chart-analytics-platform" aria-label="Horizontal bar chart of active subscribers by platform"></canvas></div>
             <dl class="mt-4 space-y-3 border-t border-line pt-4">
-              <div class="flex items-center justify-between text-[12.5px]"><dt class="text-sub">Web Push</dt><dd class="font-mono text-[11.5px] text-muted">15,574 &middot; 68%</dd></div>
-              <div class="flex items-center justify-between text-[12.5px]"><dt class="text-sub">Android &middot; FCM</dt><dd class="font-mono text-[11.5px] text-muted">5,490 &middot; 24%</dd></div>
-              <div class="flex items-center justify-between text-[12.5px]"><dt class="text-sub">iOS &middot; APNs</dt><dd class="font-mono text-[11.5px] text-muted">1,840 &middot; 8%</dd></div>
+              @foreach ($platformRows as $platform)
+                <div class="flex items-center justify-between text-[12.5px]"><dt class="text-sub">{{ $platform['label'] }}</dt><dd class="font-mono text-[11.5px] text-muted">{{ number_format($platform['value']) }} &middot; {{ round(($platform['value'] / $platformTotal) * 100, 1) }}%</dd></div>
+              @endforeach
             </dl>
           </div>
         </section>
@@ -99,7 +113,7 @@
               <h2 id="analytics-growth-title" class="card-title">Subscriber growth</h2>
               <p class="card-sub">Active subscribers, cumulative</p>
             </div>
-            <span class="badge badge-success">+1,284</span>
+            <span class="badge badge-success">+{{ number_format($newSubscribers14) }}</span>
           </div>
           <div class="p-5 pt-4"><div class="h-[210px]"><canvas id="chart-analytics-growth" aria-label="Area chart of active subscriber growth"></canvas></div></div>
         </section>
@@ -110,7 +124,7 @@
           <div class="card-header">
             <div>
               <h2 id="analytics-usage-title" class="card-title">Daily usage</h2>
-              <p class="card-sub">Delivery units against the 1,000/day allowance</p>
+              <p class="card-sub">Delivery units against the {{ number_format($dailyLimit) }}/day allowance</p>
             </div>
             <a href="{{ route('dashboard.usage') }}" class="btn btn-ghost btn-sm">Usage detail<i data-lucide="arrow-right" class="size-4"></i></a>
           </div>

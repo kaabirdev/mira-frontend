@@ -18,6 +18,10 @@ if (function_exists('mira_bootstrap_install')) {
     mira_bootstrap_install();
 }
 
+if (function_exists('mira_cleanup_installer_files')) {
+    mira_cleanup_installer_files();
+}
+
 // Redirect a fresh upload to the installer before Laravel boots (no APP_KEY
 // or database is available yet).
 if (function_exists('mira_redirect_to_installer')) {

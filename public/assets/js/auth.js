@@ -27,6 +27,62 @@
     if (error) error.classList.add('hidden');
   }
 
+  function setMatchState(input, state) {
+    const form = input.form;
+    if (!form) return;
+    const status = form.querySelector('[data-password-match]');
+    const wrap = fieldWrap(input);
+    const tones = {
+      idle: 'text-muted',
+      empty: 'text-danger',
+      mismatch: 'text-danger',
+      match: 'text-success',
+    };
+    const labels = {
+      idle: 'Confirm your password to check the match.',
+      empty: 'Confirm your password.',
+      mismatch: 'Passwords do not match.',
+      match: 'Passwords match.',
+    };
+
+    if (state === 'mismatch' || state === 'empty') {
+      wrap.classList.add('field-error');
+      input.setAttribute('aria-invalid', 'true');
+    } else {
+      wrap.classList.remove('field-error');
+      input.removeAttribute('aria-invalid');
+    }
+
+    if (!status) return;
+    status.className = 'mt-1.5 flex items-center gap-1.5 text-xs font-medium ' + (tones[state] || tones.idle);
+    const label = status.querySelector('[data-match-text]');
+    if (label) label.textContent = labels[state] || labels.idle;
+  }
+
+  function initPasswordMatch(form) {
+    const password = form.querySelector('input[name="password"]');
+    const confirmation = form.querySelector('input[name="password_confirmation"]');
+    if (!password || !confirmation) return;
+
+    const sync = () => {
+      if (!confirmation.value) {
+        clearError(confirmation);
+        setMatchState(confirmation, 'idle');
+        return;
+      }
+      if (password.value === confirmation.value) {
+        clearError(confirmation);
+        setMatchState(confirmation, 'match');
+        return;
+      }
+      setMatchState(confirmation, 'mismatch');
+    };
+
+    password.addEventListener('input', sync);
+    confirmation.addEventListener('input', sync);
+    sync();
+  }
+
   function validateField(input) {
     const value = input.value.trim();
     if (input.type === 'checkbox') {
@@ -38,12 +94,32 @@
       return true;
     }
     if (input.required && !value) {
+      if (input.name === 'password_confirmation' && input.form && input.form.querySelector('[data-password-match]')) {
+        setMatchState(input, 'empty');
+        return false;
+      }
       setError(input, input.dataset.requiredMessage || 'This field is required.');
       return false;
     }
     if (input.type === 'email' && value && !EMAIL.test(value)) {
       setError(input, 'Enter a valid email address, e.g. you@company.com.');
       return false;
+    }
+    if (input.name === 'password_confirmation' && input.form) {
+      const password = input.form.querySelector('input[name="password"]');
+      if (password && input.value !== password.value) {
+        if (input.form.querySelector('[data-password-match]')) {
+          setMatchState(input, 'mismatch');
+        } else {
+          setError(input, 'Passwords do not match.');
+        }
+        return false;
+      }
+      if (password && input.form.querySelector('[data-password-match]')) {
+        clearError(input);
+        setMatchState(input, 'match');
+        return true;
+      }
     }
     if (input.type === 'password' && input.minLength > 0 && value.length < input.minLength) {
       setError(input, 'Use at least ' + input.minLength + ' characters.');
@@ -59,6 +135,8 @@
 
   function initForm(form) {
     const inputs = Array.from(form.querySelectorAll('input[name]'));
+
+    initPasswordMatch(form);
 
     inputs.forEach((input) => {
       input.addEventListener('input', () => {

@@ -21,6 +21,10 @@ return Application::configure(basePath: dirname(__DIR__))
             SecurityHeaders::class,
         ]);
 
+        $middleware->validateCsrfTokens(except: [
+            'payments/webhook/*',
+        ]);
+
         $middleware->alias([
             'security.headers' => SecurityHeaders::class,
             'admin.host' => EnsureAdminHost::class,

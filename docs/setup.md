@@ -31,7 +31,14 @@ npm run build
 ```
 
 `php artisan migrate --seed` creates the demo content and accounts. Use
-`php artisan migrate:fresh --seed` whenever you want a clean demo database.
+`php artisan migrate:fresh --seed` whenever you want a clean demo database. On an existing
+local install, `php artisan db:seed --class=DemoSeeder` adds a populated demo workspace
+(demo customer, projects, subscribers, notifications, delivery logs, analytics, API keys,
+webhooks and sample payment history) without touching the clean installer database. The
+demo seeder never creates fake gateway credentials or a simulated checkout page: add real
+Stripe test keys via `STRIPE_TEST_SECRET_KEY`, `STRIPE_TEST_PUBLISHABLE_KEY` and
+`STRIPE_TEST_WEBHOOK_SECRET` to enable Stripe sandbox checkout with test card
+`4242 4242 4242 4242`; without keys gateways stay disabled.
 
 If `database/database.sqlite` is missing, create an empty file before migrating
 (`touch database/database.sqlite`, or `type nul > database\database.sqlite` on Windows).
@@ -47,28 +54,34 @@ Every shared hosting account can run Mira without shell access:
 3. Open the site. With no `storage/installed.lock`, the first HTML request redirects to
    `<site>/install/` — for example `http://localhost/mira/install/` — before Laravel boots,
    so a missing `APP_KEY` is not a problem.
-4. Complete the single form:
+4. Complete the six-step wizard:
 
-   | Field | Notes |
+   | Step | What it asks for |
    | --- | --- |
-   | Site name | Used for `APP_NAME`, the site title and email sender |
-   | Application URL | Full origin: `https://example.com`, `http://localhost/mira`, … |
-   | Admin layout | Dedicated subdomain (default for real domains) or `/admin` path (default for localhost/IPs) |
+   | Welcome | Environment checks and what the installer will do |
+   | Site | Site name and the full application URL: `https://example.com`, `http://localhost/mira`, … |
    | Administrator | Name, email and password for the first super administrator |
+   | Admin panel | Dedicated subdomain (default for real domains) or `/admin` path (default for localhost/IPs) |
    | Database | SQLite (copies the bundled clean file) or MySQL (creates the database and runs migrations) |
+   | Review | A summary of every choice, with an edit link back to each step |
+
+   In path mode the final step explains that the administrator is created as both an
+   administrator and a customer, so the same email and password also open `/app`.
 
 5. The installer writes `.env` with `APP_ENV=production`, `APP_DEBUG=false` and a random
    `APP_KEY`, provisions the database, replaces the bundled placeholder administrator, writes
-   `storage/installed.lock`, then deletes `install/` and `public/install/`. It shows the sign-in
-   URL when it finishes.
+   `storage/installed.lock`, then deletes `install/` and `public/install/`. It streams each
+   stage to the browser and shows the sign-in URL when it finishes. A normal request also
+   removes any installer folder a Windows host kept locked during the run.
 
 The bundled database is a clean install (1 placeholder admin, 11 pages, menus, settings, 30
-email templates, no demo customers). The terminal seeder remains available as an alternative
-and also loads demo data.
+email templates, 3 subscription plans, 7 disabled sandbox payment gateways, no demo
+customers). The terminal seeder remains available as an alternative and also loads demo
+data.
 
-Revisiting the installer after a successful install shows the installation summary and does
-not overwrite the site. If the directories could not be deleted automatically, remove
-`install/` and `public/install/` over FTP; the application never needs them again. Installer
+If the installer cannot delete itself, opening it after a successful install shows the
+installation summary and does not overwrite the site. Remove `install/` and
+`public/install/` over FTP anyway; the application never needs them again. Installer
 failures are appended to `storage/logs/installer.log`.
 
 
@@ -293,7 +306,44 @@ After signing into the admin host you can create additional admins under **Admin
 (super administrators only), change your password, and manage pages, menus, redirects,
 settings and the audit log. New customers can self-register on the public site.
 
-## 7. Production checklist
+## 7. Payments and billing
+
+Mira ships with plans and seven payment gateway drivers: Stripe, PayPal, Razorpay, Paystack,
+SSLCommerz, bKash and Nagad. The full provider reference, event lists, refund rules and
+reconciliation details are in [docs/billing.md](billing.md).
+
+- **Admin → Billing → Plans** manages plan prices, currencies, yearly prices, daily delivery
+  limits, features and **Landing page / Pricing page** visibility. Free, Growth and Scale are
+  seeded; the default fallback plan must stay free and active. The public landing and pricing
+  pages load active plans dynamically, so price cards stay centered and always match the admin
+  settings.
+- **Admin → Billing → Payment gateways** configures each provider. Gateways start disabled in
+  sandbox mode with no credentials. Credentials are stored encrypted with `APP_KEY`; secret
+  fields are write-only. Each gateway has a supported charge currency and an exchange rate
+  used to convert the plan price (use `1` when both currencies match).
+- **Admin → Billing → Payments** lists transactions, gateway events, invoices and refunds,
+  and provides the **Reconcile** and **Issue refund** actions.
+- Customers upgrade from **/app/usage**. Checkout goes to the hosted gateway and the result
+  is verified server-to-server on return; webhooks confirm status and refunds.
+
+Webhook URLs are derived from `APP_URL` (`https://example.com/payments/webhook/{code}`) for
+Stripe, PayPal, Razorpay, Paystack and SSLCommerz. Register them on the public host in each
+provider dashboard with the events listed in [docs/billing.md](billing.md). bKash and Nagad
+have no signed webhook; Mira verifies returns by querying the provider and reconciles pending
+payments with the `billing` task. Return URLs are generated per checkout and need no provider
+configuration.
+
+Before switching a gateway to **Live**:
+
+1. Serve the site over HTTPS with `APP_URL` set to the exact public origin (including any
+   subfolder).
+2. Complete an end-to-end sandbox payment, invoice check, webhook delivery and full refund.
+3. Replace test credentials with live credentials, register the live webhook if the provider
+   separates sandbox and live endpoints, then switch Mode to Live and enable the gateway.
+4. Run the scheduler (see [docs/billing.md](billing.md) and [docs/operations.md](operations.md))
+   so `billing` reconciles pending payments and expires lapsed plans every 15 minutes.
+
+## 8. Production checklist
 
 1. Set `APP_ENV=production` and `APP_DEBUG=false` (the installer already does).
 2. Generate a fresh `APP_KEY`; never reuse the demo key (the installer already does).
@@ -314,8 +364,11 @@ settings and the audit log. New customers can self-register on the public site.
     your infrastructure supports it.
 12. Configure `MAIL_*`, then send a test from **Admin → Email templates**.
 13. Add the scheduler (`schedule:run` or the web cron URL) and confirm a run appears under
-    **Admin → Cron & tasks**.
-14. Review `docs/security.md` before going live.
+    **Admin → Cron & tasks**. Keep the 15-minute `billing` task running if you sell plans.
+14. Configure plans, gateway credentials and webhook URLs, complete a sandbox payment and
+    refund, then switch enabled gateways to Live. Back up `APP_KEY` with the database because
+    gateway credentials are encrypted with it.
+15. Review `docs/security.md` and `docs/billing.md` before going live.
 
 ### Taking the admin panel live on admin.example.com
 
@@ -344,7 +397,7 @@ reference are in the customer dashboard on the public site. The API itself is al
 4. Confirm both `https://api.example.com/v1/health` and
    `https://example.com/v1/health` respond.
 
-## 8. Operations
+## 9. Operations
 
 - Page and settings caches are keyed in the configured cache store. Publishing, editing
   or rebuilding from the admin panel flushes the relevant keys.
@@ -354,12 +407,13 @@ reference are in the customer dashboard on the public site. The API itself is al
 
 ### Scheduled tasks
 
-`routes/console.php` registers three tasks:
+`routes/console.php` registers four tasks:
 
 | Task | Schedule | What it does |
 | --- | --- | --- |
 | `maintenance` | daily 02:15 | Prunes old deliveries, webhook attempts, audit rows, email logs and expired reset tokens |
 | `backup` | daily 02:45 | Writes a database snapshot to `storage/app/backups` and applies retention |
+| `billing` | every 15 minutes | Expires stale checkouts, reconciles pending gateway payments and downgrades lapsed subscriptions |
 | `cache` | Mondays 03:15 | Flushes page, settings and navigation caches |
 
 Every task is whitelisted in `App\Support\CronRunner`, records a row in `cron_runs`, and can
@@ -369,6 +423,7 @@ be run manually:
 php artisan mira:run-task all
 php artisan mira:run-task maintenance
 php artisan mira:run-task backup
+php artisan mira:run-task billing
 php artisan mira:run-task cache
 ```
 
@@ -389,7 +444,9 @@ https://example.com/cron/TOKEN?task=backup
 The endpoint accepts `GET` or `POST`, returns JSON, is rate limited, and returns 404 for an
 unknown token. Rotate the token from the same page if it leaks. Hosting panels that only
 accept commands can use
-`wget -q -O /dev/null "https://example.com/cron/TOKEN"`.
+`wget -q -O /dev/null "https://example.com/cron/TOKEN"`. If you sell plans on shared hosting,
+schedule `https://example.com/cron/TOKEN?task=billing` every 15 minutes as well as the daily
+`all` run; if the panel only allows daily jobs, run `billing` at least once a day.
 
 **Windows** — Task Scheduler can run
 `C:\xampp\php\php.exe C:\xampp\htdocs\mira\artisan mira:run-task all` daily.
@@ -419,11 +476,12 @@ of being delivered. Configure `MAIL_*` in `.env` for SMTP or a transactional pro
 set the from address under **Admin → Settings → Email**. See
 [docs/operations.md](operations.md).
 
-## 9. Troubleshooting
+## 10. Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
 | Redirected to `/install/` on every page | `storage/installed.lock` is missing or `storage/` is not writable. An existing `.env` plus database recreates the lock; a failed installer run leaves `storage/install-in-progress`, so fix the reported problem and submit the form again |
+| Gateway webhook returns 400/404 | Verify the webhook signing secret/ID, copy the exact `/payments/webhook/{code}` URL and enable the gateway. See [docs/billing.md](billing.md) |
 | Installer says a folder is not writable | Fix permissions on the project root, `storage/`, `bootstrap/cache/` or `database/` and reload |
 | Admin host returns 404 | Confirm `ADMIN_HOST` matches the requested host and the hosts entry exists, or leave it empty and use `/ADMIN_PATH` |
 | Admin returns 403 | `ADMIN_ALLOWED_IPS` does not include your IP |
